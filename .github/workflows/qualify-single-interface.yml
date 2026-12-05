@@ -1,0 +1,44 @@
+name: Public single-interface multi-exit gateway reference
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/qualify-single-interface.yml'
+      - 'tools/rdte/qualify_single_interface.py'
+permissions:
+  contents: read
+jobs:
+  facade:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [sticky, pool]
+        family: [4, 6]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Prepare disposable namespace tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends wireguard-tools nftables iproute2
+          mkdir -p "$RUNNER_TEMP/facade-receipt"
+      - name: Actual one-interface TCP UDP flow placement and exit failure
+        env:
+          FAMILY: ${{ matrix.family }}
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/rdte/qualify_single_interface.py
+          sudo python3 tools/rdte/qualify_single_interface.py run --family "$FAMILY" --profile "$PROFILE" --work "$RUNNER_TEMP/facade-work" --out "$RUNNER_TEMP/facade-receipt/result.json" --reps 3
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: facade-${{ matrix.profile }}-${{ matrix.family }}
+          path: ${{ runner.temp }}/facade-receipt/*.json
+          retention-days: 7
+          if-no-files-found: warn
