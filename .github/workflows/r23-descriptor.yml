@@ -1,0 +1,34 @@
+name: R23 native descriptor-first acquisition
+on:
+  pull_request:
+    paths:
+      - 'rdte/r23/**'
+      - '.github/workflows/r23-descriptor.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install distribution engine
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-libtorrent
+      - name: Execute isolated descriptor/sample trials
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          dpkg-query -W python3-libtorrent 'libtorrent-rasterbar*' | tee evidence/toolchain.txt
+          sudo unshare --net bash -c 'set -e; ip link set lo up; ip -br addr; ip route show; exec /usr/bin/python3 rdte/r23/test_descriptor_native.py' 2>&1 | tee evidence/result.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r23-native-descriptor
+          path: evidence/
+          retention-days: 7
