@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generated fixture — BCE file inspection</title>
+<style>
+*{box-sizing:border-box}#receipt,td,p{overflow-wrap:anywhere}input,select{max-width:100%}table{table-layout:fixed}td:nth-child(2){overflow-wrap:anywhere}:root{color-scheme:light dark;font:16px system-ui}body{max-width:980px;margin:2rem auto;padding:0 1rem;line-height:1.55}h1{font-size:1.6rem}h2{font-size:1.15rem}button,select,input{font:inherit;padding:.45rem;margin:.25rem}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #2877ad;outline-offset:3px}section{border:1px solid #8888;border-radius:.5rem;padding:1rem;margin:1rem 0}table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:.35rem;border-bottom:1px solid #8885}pre{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #8885;padding:.75rem}svg{max-width:100%;height:auto}label{display:block}.note{font-size:.92rem}#status{min-height:1.6rem}button[disabled]{opacity:.65} @media(max-width:600px){table{font-size:.8rem}body{margin:1rem auto}}
+</style>
+<body><main>
+<header><p>R&amp;D fixture · generated data only · not production</p><h1>Torrent file inspection</h1>
+<p>Inspect cached file information, resolve a verified manifest, and request a bounded sample.</p></header>
+<section aria-labelledby="manifest-title">
+<h2 id="manifest-title">File manifest</h2><p id="cached-status">Loading cached observation</p>
+<button id="live">Request live verified manifest</button><p id="live-status">Live manifest not requested.</p>
+<table><thead><tr><th scope="col">Index</th><th scope="col">Path</th><th scope="col">Bytes</th><th scope="col">Evidence</th></tr></thead><tbody id="files"></tbody></table>
+</section>
+<section aria-labelledby="request-title"><h2 id="request-title">Bounded spot check</h2>
+<label for="file">File</label><select id="file" disabled></select>
+<label for="offset">File offset (bytes)</label><input id="offset" type="number" min="0" value="0">
+<label for="length">Sample length (bytes)</label><input id="length" type="number" min="1" max="4096" value="25">
+<label for="budget">Maximum verified piece bytes</label><input id="budget" type="number" min="0" value="16384">
+<button id="sample" disabled>Request verified sample</button>
+<p class="note">A sample proves only the inspected range. Unselected and missing bytes are not evidence.</p>
+<p id="status" role="status" aria-live="polite">No acquisition requested.</p></section>
+<section id="result" aria-labelledby="result-title" hidden><h2 id="result-title">Sample analysis</h2><p id="receipt"></p>
+<pre id="text" aria-label="Verified sample text"></pre>
+<svg id="chart" role="img" aria-labelledby="chart-title" viewBox="0 0 480 190"><title id="chart-title">Values in the inspected CSV range only</title></svg>
+<p id="scope" class="note">Inspected range only. Entire torrent not verified or acquired.</p></section>
+</main><script>
+"use strict";
+const $=id=>document.getElementById(id);
+let manifest=null,cached=null,inflight=false,seq=0;
+function text(id,v){$(id).textContent=v}
+async function call(path,body){let r=await fetch(path,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});let data=await r.json();if(!r.ok)throw Error(data.error||"REQUEST_FAILED");return data}
+function rows(files,source){$("files").replaceChildren();for(const f of files){let tr=document.createElement("tr");for(const v of [f.index,f.path,f.size,source]){let td=document.createElement("td");td.textContent=v;tr.append(td)}$("files").append(tr)}}
+function options(){let s=$("file");s.replaceChildren();for(const f of manifest.files){let o=document.createElement("option");o.value=f.index;o.textContent=f.path;s.append(o)}s.value="1";s.disabled=false;$("sample").disabled=false}
+function chart(data){let svg=$("chart");while(svg.children.length>1)svg.lastElementChild.remove();let a=data.trim().split("\n");if(a[0]!=="day,value")return;let rows=a.slice(1).map(l=>l.split(",").map(Number));if(rows.length>32||rows.some(r=>r.length!==2||!r.every(Number.isFinite)||r[1]<0))return;let max=Math.max(1,...rows.map(r=>r[1]));for(let i=0;i<rows.length;i++){let [d,v]=rows[i],height=120*v/max,x=45+i*110;let bar=document.createElementNS("http://www.w3.org/2000/svg","rect");for(let [k,val] of Object.entries({x,y:145-height,width:75,height,fill:"#287a87"}))bar.setAttribute(k,val);svg.append(bar);let label=document.createElementNS("http://www.w3.org/2000/svg","text");label.setAttribute("x",x+37);label.setAttribute("y",165);label.setAttribute("text-anchor","middle");label.setAttribute("fill","currentColor");label.textContent="Day "+d+": "+v;svg.append(label)}}
+(async()=>{try{cached=await call("/cached");rows(cached.files,"Cached");text("cached-status","Cached listing: "+cached.state+" — additional files unknown.")}catch(e){text("cached-status","Cached listing unavailable.")}})();
+$("live").addEventListener("click",async()=>{$("live").disabled=true;$("sample").disabled=true;$("result").hidden=true;manifest=null;try{let m=await call("/live");if(!m.files_complete||m.verification!=="INFOHASH_VERIFIED"||(cached&&cached.target!==m.target))throw Error("MANIFEST_MISMATCH");manifest=m;rows(m.files,"Live metadata verified");text("live-status","Live verified manifest — "+m.files.length+" files. No payload requested.");options()}catch(e){text("live-status","Live manifest unavailable: "+e.message)}finally{$("live").disabled=false}});
+$("sample").addEventListener("click",async()=>{if(inflight||!manifest)return;inflight=true;$("sample").disabled=true;$("live").disabled=true;$("result").hidden=true;text("status","Acquiring bounded range…");let q={request_id:"browser-"+(++seq),target:manifest.target,manifest_sha256:manifest.manifest_sha256,file_index:Number($("file").value),offset:Number($("offset").value),length:Number($("length").value),max_piece_bytes:Number($("budget").value),epoch:1};try{let r=await call("/sample",q);if(r.verification!=="VERIFIED_RANGE"||r.target!==q.target||r.manifest_sha256!==q.manifest_sha256||r.file_index!==q.file_index||r.offset!==q.offset||r.length!==q.length||r.complete_torrent!==false||r.epoch!==q.epoch)throw Error("RECEIPT_MISMATCH");let view=await call("/view/"+encodeURIComponent(r.sample_id));let actual=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(view.text)))).map(x=>x.toString(16).padStart(2,"0")).join("");if(view.sha256!==r.sha256||view.length!==r.length||actual!==r.sha256)throw Error("CONTENT_MISMATCH");text("receipt","Verified "+r.length+" bytes · file index "+r.file_index+" · offset "+r.offset+" · piece closure "+r.piece_bytes+" bytes · SHA-256 "+r.sha256);text("text",view.text);chart(view.text);$("result").hidden=false;text("status","Verified sample ready.")}catch(e){text("status","Sample unavailable: "+e.message)}finally{inflight=false;$("sample").disabled=false;$("live").disabled=false}});
+</script></body></html>
