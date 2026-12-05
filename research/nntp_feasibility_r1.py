@@ -6,6 +6,7 @@ TOKEN = re.compile(r'https://example\.invalid/releases/[a-z0-9-]+')
 N = 240
 class Handler(socketserver.StreamRequestHandler):
     def handle(self):
+        self.request.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         def send(s): self.wfile.write((s + "\r\n").encode())
         def multi(code, lines):
             send(code)
@@ -41,6 +42,7 @@ class Server(socketserver.ThreadingTCPServer):
 class Client:
     def __init__(self, address):
         self.s = socket.create_connection(address, timeout=5)
+        self.s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         self.f = self.s.makefile("rb")
         self.rx = self.tx = self.commands = 0
         assert self.line().startswith("201")
