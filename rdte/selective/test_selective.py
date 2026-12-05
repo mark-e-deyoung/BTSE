@@ -223,7 +223,7 @@ class Format(unittest.TestCase):
             self.assertEqual(z.read("manifest.txt"),b"generated specimen; classification: research")
             with self.assertRaises(PermissionError):z.read("large.bin")
         self.assertLess(reader.cost,len(raw)//10)
-        emit("FORMAT",kind="zip-stored",listed_members=3,verified_member="manifest.txt",
+        emit("FORMAT",format="zip-stored",listed_members=3,verified_member="manifest.txt",
              admitted_bytes=reader.cost,total=len(raw),budget=reader.cap,
              sampled_pieces=sorted(reader.store.data),large_member="NOT_ACQUIRED",
              semantic_scope="manifest-only")
