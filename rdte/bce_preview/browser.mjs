@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+import { mkdir } from "node:fs/promises";
+await mkdir("evidence",{recursive:true});
+const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||"/usr/bin/google-chrome",headless:true,args:["--no-sandbox"]});
+try{
+ const page=await browser.newPage({viewport:{width:1280,height:1000}});
+ const posts=[],leaks=[],errors=[];
+ page.on("request",r=>{if(r.method()==="POST")posts.push(r.url());if(r.headers()["authorization"]||r.postData()?.includes("fixture-authority"))leaks.push(r.url())});
+ page.on("pageerror",e=>errors.push(String(e)));
+ await page.goto("http://127.0.0.1:8765");
+ await page.waitForFunction(()=>document.querySelector("#cached-status").textContent.includes("CAPPED"));
+ assert.equal(await page.locator("#files tr").count(),1);
+ assert.equal(await page.locator("#sample").isDisabled(),true);
+ assert.equal(posts.length,0);
+ await page.getByRole("button",{name:"Request live verified manifest"}).click();
+ await page.waitForFunction(()=>document.querySelector("#live-status").textContent.includes("3 files"));
+ assert.equal(await page.locator("#files tr").count(),3);assert.equal(posts.length,0);
+ await page.getByLabel("Maximum verified piece bytes").fill("16383");
+ await page.getByRole("button",{name:"Request verified sample"}).click();
+ await page.waitForFunction(()=>document.querySelector("#status").textContent.includes("RANGE_OR_BUDGET"));
+ assert.equal(await page.locator("#result").isHidden(),true);
+ await page.getByLabel("Maximum verified piece bytes").fill("16384");
+ await page.getByRole("button",{name:"Request verified sample"}).click();
+ await page.waitForFunction(()=>document.querySelector("#status").textContent==="Verified sample ready.");
+ assert.equal(await page.locator("#text").textContent(),"day,value\n1,10\n2,20\n3,15\n");
+ assert.match(await page.locator("#receipt").textContent(),/Verified 25 bytes.*piece closure 16384/);
+ assert.equal(await page.locator("#chart rect").count(),3);
+ assert.match(await page.locator("#scope").textContent(),/Entire torrent not verified/);
+ assert.equal(posts.length,2);assert.equal(leaks.length,0);assert.equal(errors.length,0);
+ assert.equal(await page.locator("#status").getAttribute("role"),"status");
+ await page.screenshot({path:"evidence/bce-preview-desktop.png",fullPage:true});
+ await page.setViewportSize({width:390,height:844});
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+ await page.screenshot({path:"evidence/bce-preview-mobile.png",fullPage:true});
+ console.log("R20_BROWSER "+JSON.stringify({cached_rows:1,live_rows:3,implicit_acquisition:0,explicit_posts:2,denied_budget:1,verified_bytes:25,chart_bars:3,token_leaks:0,page_errors:0,desktop:true,mobile_no_overflow:true}));
+}finally{await browser.close()}
