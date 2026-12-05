@@ -16,6 +16,7 @@ import (
  "sort"
  "strings"
  "sync"
+ "sync/atomic"
  "testing"
 )
 
@@ -117,14 +118,14 @@ func TestProjection(t *testing.T) {
  _,ok=projectFixture(hash,append([]byte("x"),raw...),"generated-fixture",32,true);require(t,!ok,"altered metadata")
  _,ok=projectFixture(hash,raw,"forged",32,true);require(t,!ok,"forged display fields")
  _,ok=projectFixture(hash,raw,"generated-fixture",32,false);require(t,!ok,"unauthorized projection")
- var calls,applied int
+ var calls,applied atomic.Int32
  // Simulated import API: apply, then deliberately return ambiguous failure.
  // The mock has an independent readback witness; real index idempotency NOT assumed.
  srv:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
   if r.URL.Path!="/import" || r.Method!="POST" { http.NotFound(w,r);return }
-  calls++; var got importRecord
+  calls.Add(1); var got importRecord
   if json.NewDecoder(r.Body).Decode(&got)!=nil || got!=rec {http.Error(w,"invalid",400);return}
-  applied++;http.Error(w,"synthetic lost acknowledgement",503)
+  applied.Add(1);http.Error(w,"synthetic lost acknowledgement",503)
  }));defer srv.Close()
  data,err:=json.Marshal(rec);if err!=nil{t.Fatal(err)}
  var keys map[string]any;if err=json.Unmarshal(data,&keys);err!=nil{t.Fatal(err)}
@@ -133,7 +134,7 @@ func TestProjection(t *testing.T) {
  io.Copy(io.Discard,resp.Body);resp.Body.Close()
  require(t,resp.StatusCode==503,"ambiguous effect")
  // Outbox decision: mark uncertain; operator/qualified readback required; no retry.
- require(t,calls==1&&applied==1,"independent mock effect once")
+ require(t,calls.Load()==1&&applied.Load()==1,"independent mock effect once")
  t.Log("FUSION_PROJECTION: v1 hash check, source/field whitelist, authorization, ambiguity witness=1 effect/1 call PASS; no payload proof")
 }
 func TestSampling(t *testing.T) {
