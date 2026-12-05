@@ -1,0 +1,43 @@
+name: FCDE R1 independent screening
+on:
+  push:
+    branches: [research/fcde-r1-screen]
+permissions:
+  contents: read
+jobs:
+  screen:
+    name: FCDE ${{ matrix.batch }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        batch: [architecture, identity, native]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Native dependency acquisition (no content sources)
+        if: matrix.batch == 'native'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends public-inbox libdbd-sqlite3-perl libplack-perl libemail-address-xs-perl libtimedate-perl liburi-perl
+          dpkg-query -W public-inbox libpublicinbox-perl libdbd-sqlite3-perl libplack-perl
+      - name: Run OS-isolated generated-only trial
+        shell: bash
+        env:
+          BATCH: ${{ matrix.batch }}
+        run: |
+          set -euo pipefail
+          mkdir -p fcde-results
+          python3 --version
+          git rev-parse HEAD
+          script=research/fcde_r1_screen.py
+          if [ "$BATCH" = native ]; then script=research/fcde_r1_public_inbox.py; fi
+          sudo unshare --net -- sh -c 'ip link set lo up; exec runuser -u "$1" -- "$2" "$3" "$4"' sh "$USER" "$(command -v python3)" "$script" "$BATCH" 2>&1 | tee "fcde-results/$BATCH.log"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: fcde-r1-${{ matrix.batch }}
+          path: fcde-results/
+          retention-days: 7
