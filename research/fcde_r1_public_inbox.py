@@ -96,10 +96,14 @@ def snapshot(repo,env,expected,nnport,httpport,logs):
         caps=n.command("CAPABILITIES",101,True)
         g=n.command("GROUP inbox.fixture",211).split()
         count,lo,hi=map(int,g[1:4])
-        assert count==len(expected),(g,expected)
+        assert 0<=count<=hi-lo+1 and lo<=hi,(g,expected)
         overview=n.command(f"OVER {lo}-{hi}",224,True)
         ids={line.split(b"\t")[4].decode().strip("<>") for line in overview.splitlines() if line}
         assert ids==set(expected),ids
+        # RFC 3977 6.1.1.2: estimate must be >= actual and <= reported range.
+        # Preserve provider deviation; identity enumeration is independently checked.
+        group_count_conformant=len(ids)<=count<=hi-lo+1
+        print("GROUP_COUNT_WITNESS",count,lo,hi,len(ids),group_count_conformant,flush=True)
         nntp={}
         nntp_body_bytes=0
         for mid in sorted(ids):
@@ -132,7 +136,7 @@ def snapshot(repo,env,expected,nnport,httpport,logs):
         return {"messages":len(expected),"nntp_application_bytes":n.sent+n.received,
                 "nntp_article_bytes":nntp_body_bytes,"http_response_body_bytes":http_body_bytes,
                 "git_decoded_blob_bytes":git_body_bytes,
-                "group_count":count,"overview_ids":len(ids),"post_denied":True,"missing_stat_430":True,
+                "group_count":count,"group_count_conformant":group_count_conformant,"low":lo,"high":hi,"overview_ids":len(ids),"post_denied":True,"missing_stat_430":True,
                 "payload_digest":hashlib.sha256(json.dumps(expected,sort_keys=True).encode()).hexdigest(),
                 "capabilities":caps.decode(errors="replace").splitlines()}
     finally:
