@@ -1,0 +1,43 @@
+name: Public synthetic independent VPN vantage qualification
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/qualify-vantages.yml'
+      - 'tools/rdte/qualify_vantages.py'
+      - 'docs/contracts/**'
+permissions:
+  contents: read
+jobs:
+  vantage:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        protocol: [dht, http]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Prepare disposable namespace tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends wireguard-tools nftables iproute2
+          mkdir -p "$RUNNER_TEMP/vantage-receipt"
+      - name: Real isolated tunnels, controlled endpoint evidence and independent fault
+        env:
+          PROTOCOL: ${{ matrix.protocol }}
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/rdte/qualify_vantages.py
+          sudo python3 tools/rdte/qualify_vantages.py run --protocol "$PROTOCOL" --work "$RUNNER_TEMP/vantage-work" --out "$RUNNER_TEMP/vantage-receipt/result.json" --reps 3
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: vantage-${{ matrix.protocol }}
+          path: ${{ runner.temp }}/vantage-receipt/*.json
+          retention-days: 7
+          if-no-files-found: warn
