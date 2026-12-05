@@ -1,0 +1,52 @@
+name: Public upstream DHT passive reconnaissance
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/qualify-upstream-dht.yml'
+      - 'tools/rdte/upstream_dht_fixture_test.go'
+permissions:
+  contents: read
+jobs:
+  upstream-dht:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: anacrolix/dht
+          ref: ea8ac9e8ce66b8466a42879445676159a51b5b0f
+          path: candidate-source
+          persist-credentials: false
+      - name: Build exact upstream library with independently authored test
+        env:
+          GOTOOLCHAIN: go1.26.0
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/dht-receipt"
+          test "$(git -C candidate-source rev-parse HEAD)" = ea8ac9e8ce66b8466a42879445676159a51b5b0f
+          cp tools/rdte/upstream_dht_fixture_test.go candidate-source/btse_fixture_test.go
+          cd candidate-source
+          go version | tee "$RUNNER_TEMP/dht-receipt/toolchain.txt"
+          sha256sum go.mod go.sum > "$RUNNER_TEMP/dht-receipt/dependency-lock.txt"
+          go mod download
+          go mod verify
+          go test -mod=readonly -c -o "$RUNNER_TEMP/dht-fixture.test" .
+          git diff --exit-code -- go.mod go.sum
+          sha256sum "$RUNNER_TEMP/dht-fixture.test" > "$RUNNER_TEMP/dht-receipt/test-binary.txt"
+      - name: Real UDP DHT traversal in a loopback-only namespace
+        run: |
+          set -euo pipefail
+          sudo unshare --net bash -c 'set -euo pipefail; ip link set lo up; "$1" -test.v -test.run "^TestBTSEPassiveReconnaissance$" -test.count 3 -test.timeout 60s' -- "$RUNNER_TEMP/dht-fixture.test" | tee "$RUNNER_TEMP/dht-receipt/test.txt"
+          test "$(grep -c '^BTSE_WITNESS passive=true' "$RUNNER_TEMP/dht-receipt/test.txt")" -eq 3
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: upstream-dht-passive
+          path: ${{ runner.temp }}/dht-receipt/*.txt
+          retention-days: 7
+          if-no-files-found: warn
