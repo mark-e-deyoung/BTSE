@@ -1,0 +1,46 @@
+name: R22 native media and durable task lifecycle
+on:
+  pull_request:
+    paths:
+      - 'rdte/r22/**'
+      - '.github/workflows/r22-native.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  screen:
+    name: r22-${{ matrix.arm }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [NativeMedia, TaskLifecycle]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install native media test dependencies
+        if: matrix.arm == 'NativeMedia'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-pil python3-libtorrent
+      - name: Run independent generated-fixture trial
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          /usr/bin/python3 --version | tee evidence/toolchain.txt
+          case "${{ matrix.arm }}" in
+            NativeMedia)
+              dpkg-query -W python3-pil python3-libtorrent 'libtorrent-rasterbar*' | tee -a evidence/toolchain.txt
+              sudo unshare --net bash -c 'set -e; ip link set lo up; ip -br addr; ip route show; exec /usr/bin/python3 rdte/r22/test_native_media.py' 2>&1 | tee evidence/result.txt ;;
+            TaskLifecycle)
+              for rep in 1 2 3; do /usr/bin/python3 rdte/r22/test_task_lifecycle.py || exit 1; done 2>&1 | tee evidence/result.txt ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r22-${{ matrix.arm }}
+          path: evidence/
+          retention-days: 7
