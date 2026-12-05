@@ -52,6 +52,10 @@ func btseAggregate(rows []btseObservation, scope, target string, now int64, epoc
 }
 func btseObservationFromNode(t *testing.T,n fixtureNode,v string,epoch int,scope string,hash [20]byte) btseObservation {
 	t.Helper()
+	// Source v2.25.0 shares DefaultSendLimiter (250/s, burst 25)
+	// among both fixture observers and responders. Pace below that
+	// bound; never replace the limiter or increase real network rates.
+	time.Sleep(25*time.Millisecond)
 	peers,replies,contacted:=observe(t,n,hash)
 	state:="UNKNOWN_TRANSPORT"
 	if replies>0 {state="EMPTY_SAMPLE"}
@@ -101,7 +105,7 @@ func TestBTSEObservationBudgetDOE(t *testing.T) {
 		for i,r:=range responders {after,ro,writes:=r.w.snapshot();if after!=ro||writes!=0 {t.Fatal("unexpected non-passive query")};count+=after-before[i]}
 		union:=btseAggregate(rows,"fixture-scope",knownTarget,time.Now().UnixMilli(),epochs)
 		if count!=c.Budget || len(union)!=c.Vantages+1 {t.Fatalf("incorrect independent query witness or union %s count=%d union=%v",c.Name,count,union)}
-		payload:=map[string]any{"schema":"btse.synthetic-observation-doe/v1","case":c.Name,"vantages":c.Vantages,"planned_queries":c.Budget,"observed_queries":count,"fixed_total":c.FixedTotal,"unique_peers":len(union),"union":union,"elapsed_ms":time.Since(start).Milliseconds(),"observations":rows}
+		payload:=map[string]any{"schema":"btse.synthetic-observation-doe/v1","case":c.Name,"vantages":c.Vantages,"planned_queries":c.Budget,"observed_queries":count,"fixed_total":c.FixedTotal,"inter_query_pacing_ms":25,"unique_peers":len(union),"union":union,"elapsed_ms":time.Since(start).Milliseconds(),"observations":rows}
 		b,err:=json.Marshal(payload);if err!=nil{t.Fatal(err)}
 		fmt.Printf("BTSE_DOE %s\n",b)
 	}
