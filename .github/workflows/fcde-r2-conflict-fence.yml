@@ -1,0 +1,26 @@
+name: FCDE R2 conflict fence
+on:
+  push:
+    branches: [research/fcde-r2-conflict-fence]
+permissions:
+  contents: read
+jobs:
+  fence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Execute isolated conflict falsification
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p fcde-r2-results
+          sudo unshare --net -- sh -c 'ip link set lo up; exec runuser -u "$1" -- "$2" research/fcde_r2_conflict_fence.py' sh "$USER" "$(command -v python3)" 2>&1 | tee fcde-r2-results/conflict-fence.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: fcde-r2-conflict-fence
+          path: fcde-r2-results/
+          retention-days: 7
