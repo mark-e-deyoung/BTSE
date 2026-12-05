@@ -1,0 +1,37 @@
+name: R18 generated evidence fusion qualification
+on:
+  pull_request:
+    paths:
+      - 'rdte/fusion/**'
+      - '.github/workflows/r18-fusion.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  screen:
+    name: fusion-${{ matrix.arm }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [Admission, Projection, Sampling]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.0'
+          cache: false
+      - name: Run independent generated-fixture screen
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          go version | tee evidence/toolchain.txt
+          GO111MODULE=off go test -race -v -count=3 -run '^Test${{ matrix.arm }}$' ./rdte/fusion | tee evidence/result.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r18-fusion-${{ matrix.arm }}
+          path: evidence/
+          retention-days: 7
