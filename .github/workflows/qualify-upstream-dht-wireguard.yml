@@ -1,0 +1,65 @@
+name: Public actual upstream DHT through independent WireGuard vantages
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/qualify-upstream-dht-wireguard.yml'
+      - 'tools/rdte/upstream_dht_guard.go'
+      - 'tools/rdte/upstream_dht_wireguard.go'
+      - 'tools/rdte/qualify_upstream_dht_wireguard.py'
+permissions:
+  contents: read
+jobs:
+  upstream-vantage:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        family: [4, 6]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: anacrolix/dht
+          ref: ea8ac9e8ce66b8466a42879445676159a51b5b0f
+          path: candidate-source
+          persist-credentials: false
+      - name: Build exact upstream library with controlled observation adapter
+        env:
+          GOTOOLCHAIN: go1.26.0
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/r17-receipt" candidate-source/btse-fixture
+          test "$(git -C candidate-source rev-parse HEAD)" = ea8ac9e8ce66b8466a42879445676159a51b5b0f
+          cp tools/rdte/upstream_dht_guard.go candidate-source/btse-fixture/guard.go
+          cp tools/rdte/upstream_dht_wireguard.go candidate-source/btse-fixture/main.go
+          cd candidate-source
+          go version | tee "$RUNNER_TEMP/r17-receipt/toolchain.txt"
+          sha256sum go.mod go.sum > "$RUNNER_TEMP/r17-receipt/dependency-lock.txt"
+          go mod download
+          go mod verify
+          go build -mod=readonly -o "$RUNNER_TEMP/r17-observer" ./btse-fixture
+          git diff --exit-code -- go.mod go.sum
+          sha256sum "$RUNNER_TEMP/r17-observer" > "$RUNNER_TEMP/r17-receipt/binary.txt"
+      - name: Prepare disposable network tools
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends wireguard-tools nftables iproute2
+      - name: Actual passive traversal with real encrypted vantages and loss containment
+        env:
+          FAMILY: ${{ matrix.family }}
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/rdte/qualify_upstream_dht_wireguard.py
+          sudo python3 tools/rdte/qualify_upstream_dht_wireguard.py --family "$FAMILY" --binary "$RUNNER_TEMP/r17-observer" --work "$RUNNER_TEMP/r17-work" --out "$RUNNER_TEMP/r17-receipt/result.json" --reps 3
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: actual-dht-wireguard-${{ matrix.family }}
+          path: ${{ runner.temp }}/r17-receipt/*
+          retention-days: 7
+          if-no-files-found: warn
