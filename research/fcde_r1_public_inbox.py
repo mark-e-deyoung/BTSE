@@ -150,7 +150,8 @@ def main():
         root=Path(tmp);repo=root/"inbox.git";config=root/"config"
         env=dict(os.environ,HOME=str(root),PI_CONFIG=str(config),GIT_CONFIG_NOSYSTEM="1",
                  GIT_AUTHOR_NAME="Fixture",GIT_AUTHOR_EMAIL="fixture@example.invalid",
-                 GIT_COMMITTER_NAME="Fixture",GIT_COMMITTER_EMAIL="fixture@example.invalid")
+                 GIT_COMMITTER_NAME="Fixture",GIT_COMMITTER_EMAIL="fixture@example.invalid",
+                 ORIGINAL_RECIPIENT="fixture@example.invalid",PI_EMERGENCY=str(root/"emergency"))
         nnport,httpport=port(),port()
         assert nnport!=httpport
         logpath=OUT/"native-daemon.log"
@@ -164,7 +165,7 @@ def main():
                 for start,end in [(0,9),(9,12)]:
                     for i in range(start,end):
                         data=msg(i)
-                        run(["public-inbox-learn","ham"],env,data)
+                        run(["public-inbox-mda","--no-precheck"],env,data)
                         k,d=observed(data);expected[k]=d
                     run(["public-inbox-index",str(repo)],env)
                     results.append(snapshot(repo,env,expected,nnport,httpport,logs))
