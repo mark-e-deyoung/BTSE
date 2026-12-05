@@ -1,0 +1,56 @@
+name: FCDE R3 independent screening
+on:
+  push:
+    branches: [research/fcde-r3-screen]
+permissions:
+  contents: read
+jobs:
+  screen:
+    name: FCDE R3 ${{ matrix.batch }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        batch: [feeds, ranking, kubo]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Acquire previously observed immutable OCI distribution
+        if: matrix.batch == 'kubo'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p fcde-r3-results "$RUNNER_TEMP/fcde-kubo/kubo"
+          ref=ipfs/kubo@sha256:1cf421fbd881d01144c0da39aa1511c05f1ef3fd5eebee6ba7487ecc0f915a44
+          timeout 100s docker pull --platform linux/amd64 "$ref"
+          docker image inspect --format '{{.Id}} {{.Architecture}} {{.Os}}' "$ref" | tee fcde-r3-results/kubo-image.txt
+          id="$(docker create --network none --entrypoint /bin/false "$ref")"
+          trap 'docker rm -v "$id" >/dev/null' EXIT
+          docker cp "$id:/usr/local/bin/ipfs" "$RUNNER_TEMP/fcde-kubo/kubo/ipfs"
+          chmod 755 "$RUNNER_TEMP/fcde-kubo/kubo/ipfs"
+          printf '%s  %s\n' 82fd34c07c1c1c558ffed923f702b675d4732a1bc2f6a48fd948d14ffe346d71 "$RUNNER_TEMP/fcde-kubo/kubo/ipfs" | sha256sum -c -
+          "$RUNNER_TEMP/fcde-kubo/kubo/ipfs" version | grep -Fx 'ipfs version 0.34.1'
+      - name: Execute isolated generated-only trial
+        shell: bash
+        env:
+          BATCH: ${{ matrix.batch }}
+        run: |
+          set -euo pipefail
+          mkdir -p fcde-r3-results
+          python3 --version
+          git rev-parse HEAD
+          script=research/fcde_r3_screen.py
+          arg="$BATCH"
+          if [ "$BATCH" = kubo ]; then
+            script=research/fcde_r3_kubo.py
+            arg="$RUNNER_TEMP/fcde-kubo/kubo/ipfs"
+          fi
+          sudo unshare --net -- sh -c 'ip link set lo up; exec runuser -u "$1" -- "$2" "$3" "$4"' sh "$USER" "$(command -v python3)" "$script" "$arg" 2>&1 | tee "fcde-r3-results/$BATCH.log"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: fcde-r3-${{ matrix.batch }}
+          path: fcde-r3-results/
+          retention-days: 7
