@@ -18,17 +18,20 @@ OUT=Path("fcde-r3-results")
 SIZE=2*1024*1024
 LENGTH=4096
 def loop_rx():
-    return int(Path("/sys/class/net/lo/statistics/rx_bytes").read_text())
+    for line in Path("/proc/net/dev").read_text().splitlines():
+        if line.strip().startswith("lo:"):
+            return int(line.split(":",1)[1].split()[0])
+    raise AssertionError("namespace loopback counter absent")
 def peer_stats(node,peer):
-    c=http.client.HTTPConnection("127.0.0.1",node.api,timeout=4)
-    try:
-        c.request("POST","/api/v0/stats/bw?"+urlencode({"peer":peer}),body=b"")
-        r=c.getresponse();raw=r.read(65537)
-        if r.status!=200 or len(raw)>65536:return None
-        x=json.loads(raw)
-        return int(x["TotalIn"]),int(x["TotalOut"])
-    except (OSError,ValueError,KeyError):return None
-    finally:c.close()
+    # Only the consumer-initiated TCP connection to the sole permitted
+    # publisher's swarm port is observed. Local Kubo API sockets are excluded.
+    import re
+    import subprocess
+    data=subprocess.check_output(["ss","-tinH","state","established","( dport = :4001 )"],text=True)
+    received=re.findall(r"\bbytes_received:(\d+)",data)
+    acked=re.findall(r"\bbytes_acked:(\d+)",data)
+    assert len(received)==len(acked)==1, data
+    return int(received[0]),int(acked[0])
 def links_of(node,cid):
     d=json.loads(node.cmd("dag","get",cid))
     return [x["Hash"]["/"] for x in d["Links"]]
@@ -75,14 +78,15 @@ def trial(root,pub,cid,big,leaves,chunk,offset,method,log):
         peer_in=None;peer_out=None
         if stats0 is not None and stats1 is not None:
             peer_in=stats1[0]-stats0[0];peer_out=stats1[1]-stats0[1]
-            assert peer_in>=0 and peer_out>=0
+            assert peer_in>=closure and peer_out>=0,(peer_in,peer_out,closure)
+        assert rx1-rx0>=closure,(rx1,rx0,closure)
         # Independently inspect exact retained leaf count, not just output length.
         extra=len(observed-expected)
         result={"method":method,"chunk":chunk,"offset":offset,"sample_bytes":LENGTH,
                 "file_bytes":len(big),"closure_bytes":closure,"retained_raw_bytes":len(observed)*chunk,
                 "retained_chunks":len(observed),"needed_chunks":len(expected),"extra_chunks":extra,
                 "retained_raw_amplification":len(observed)*chunk/LENGTH,
-                "loopback_rx_delta":rx1-rx0,"native_peer_in":peer_in,"native_peer_out":peer_out,
+                "loopback_rx_delta":rx1-rx0,"tcp_peer_rx_delta":peer_in,"tcp_peer_acked_delta":peer_out,
                 "seconds":elapsed,"sample_sha256":sha(sample),
                 "closure_only":observed==expected}
         if method=="blocks":assert observed==expected,result
@@ -126,9 +130,9 @@ def main():
         cells=[x for x in rows if x["chunk"]==chunk and x["method"]==method]
         summary[f"{chunk}/{method}"]={k:statistics.mean(x[k] for x in cells) for k in ("retained_raw_bytes","retained_raw_amplification","extra_chunks","loopback_rx_delta","seconds")}
         summary[f"{chunk}/{method}"]["closure_only_count"]=sum(x["closure_only"] for x in cells)
-        summary[f"{chunk}/{method}"]["native_peer_in_mean"]=statistics.mean(x["native_peer_in"] for x in cells) if all(x["native_peer_in"] is not None for x in cells) else None
+        summary[f"{chunk}/{method}"]["tcp_peer_rx_delta_mean"]=statistics.mean(x["tcp_peer_rx_delta"] for x in cells) if all(x["tcp_peer_rx_delta"] is not None for x in cells) else None
     (OUT/"kubo-cells.json").write_bytes(enc(rows)+b"\n")
-    emit("kubo",dict(version=version,arms=24,summary=summary,
-         limits="native direct peer, shallow fixed chunk DAG; loopback RX includes local RPC and transport overhead; peer counters implementation-reported, not hard budget; preflight cap check reference only; no DHT/IPNI/real providers"))
-    print("FCDE_R3_KUBO_PASS",flush=True)
+    emit("kubo-network-witness",dict(version=version,arms=24,summary=summary,
+         limits="native direct peer, shallow fixed chunk DAG; /proc/net/dev namespace loopback RX includes local RPC and transport overhead; ss TCP bytes_received/bytes_acked witness excludes local RPC but is stream accounting, not IP-wire bytes or hard budget; preflight cap check reference only; no DHT/IPNI/real providers"))
+    print("FCDE_R3_KUBO_NETWORK_WITNESS_PASS",flush=True)
 if __name__=="__main__":main()
