@@ -1,0 +1,3 @@
+# BTSE public engineering workspace
+
+Public-safe RDT&E only. Reconcile exact source revisions, current issues/PRs, and authorized work before editing. Record initial failures, actual terminal results and evidence boundaries. Use reproducible, repeatable, reversible, idempotent work and observe/plan/act/verify. No private source, user data, site secrets or real provider credentials. Public standard GHA with generated fixtures; no real swarm or external content. Do not equate public screening with product release. Keep experimental work in draft PRs and preserve upstream attribution/licensing. No publication or deployment beyond authorized synthetic qualification.
