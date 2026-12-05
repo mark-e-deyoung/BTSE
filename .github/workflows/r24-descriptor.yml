@@ -1,0 +1,63 @@
+name: R24 native descriptor composition and planning DOE
+on:
+  pull_request:
+    paths:
+      - 'rdte/r24/**'
+      - '.github/workflows/r24-descriptor.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  screen:
+    name: r24-${{ matrix.arm }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [Compose, Planner]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: matrix.arm == 'Compose'
+        with:
+          repository: mark-e-deyoung/bitmagnet-concept-explorer
+          ref: c61c22b3c81bed7ebfe7b78518e087d13575ae52
+          path: bce-source
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        if: matrix.arm == 'Compose'
+        with:
+          go-version: '1.27.1'
+          cache: false
+      - name: Build exact BCE binaries and install fixture engine
+        if: matrix.arm == 'Compose'
+        run: |
+          set -e
+          mkdir -p bin evidence
+          test "$(git -C bce-source rev-parse HEAD)" = c61c22b3c81bed7ebfe7b78518e087d13575ae52
+          (cd bce-source; GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOFLAGS=-mod=readonly go build -o ../bin/bce .; GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOFLAGS=-mod=readonly go build -o ../bin/bce-cli ./cmd/bce)
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-libtorrent
+      - name: Execute independent generated-fixture trial
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          /usr/bin/python3 --version | tee evidence/toolchain.txt
+          case "${{ matrix.arm }}" in
+            Compose)
+              go version | tee -a evidence/toolchain.txt
+              dpkg-query -W python3-libtorrent 'libtorrent-rasterbar*' | tee -a evidence/toolchain.txt
+              sudo unshare --net bash -c 'set -e; ip link set lo up; ip -br addr; ip route show; exec /usr/bin/python3 rdte/r24/test_descriptor_composition.py' 2>&1 | tee evidence/result.txt ;;
+            Planner)
+              /usr/bin/python3 rdte/r24/test_descriptor_planner.py 2>&1 | tee evidence/result.txt ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r24-${{ matrix.arm }}
+          path: evidence/
+          retention-days: 7
