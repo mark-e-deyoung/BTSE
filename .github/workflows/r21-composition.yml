@@ -1,0 +1,57 @@
+name: R21 composed services and independent sample trials
+on:
+  pull_request:
+    paths:
+      - 'rdte/r21/**'
+      - '.github/workflows/r21-composition.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  screen:
+    name: r21-${{ matrix.arm }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [Compose, Media, Cache]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: matrix.arm == 'Compose'
+        with:
+          repository: mark-e-deyoung/bitmagnet-concept-explorer
+          ref: efdeb631aee26d688f17d0cc9d6acaddac2aab2d
+          path: bce-source
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        if: matrix.arm == 'Compose'
+        with:
+          go-version: '1.27.1'
+          cache: false
+      - name: Install bounded media dependencies
+        if: matrix.arm == 'Media'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-pil
+      - name: Execute separate generated-fixture trial
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          /usr/bin/python3 --version | tee evidence/toolchain.txt
+          case "${{ matrix.arm }}" in
+            Compose) bash rdte/r21/compose.sh 2>&1 | tee evidence/result.txt ;;
+            Media) dpkg-query -W python3-pil | tee -a evidence/toolchain.txt
+                   /usr/bin/python3 rdte/r21/test_formats_cache.py Media 2>&1 | tee evidence/result.txt ;;
+            Cache) /usr/bin/python3 rdte/r21/test_formats_cache.py Cache 2>&1 | tee evidence/result.txt ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r21-${{ matrix.arm }}
+          path: evidence/
+          retention-days: 7
