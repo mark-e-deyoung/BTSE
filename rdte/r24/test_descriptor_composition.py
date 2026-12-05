@@ -95,7 +95,7 @@ class NativeComposition(unittest.TestCase):
                             self.assertEqual([(x["kind"],x["index"]) for x in candidates],[("nfo",1),("sample_media",2)])
                             self.assertEqual(svc.calls,0);self.assertEqual(int(h.status().total_payload_download),0)
                             q=r20.sample_request(m,request_id="r24-native",length=len(NFO),max_piece_bytes=P)
-                            denied=cli("inspect-sample","-input","-",body=dict(q,max_piece_bytes=P-1),ok=False)
+                            denied=cli("inspect-sample","-input","-",body=dict(q,max_piece_bytes=sizes[1]+sizes[2]-1),ok=False)
                             self.assertEqual(svc.calls,0)
                             result=cli("inspect-sample","-input","-",body=q)
                             self.assertEqual(base64.b64decode(result["content_base64"]),NFO)
