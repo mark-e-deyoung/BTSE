@@ -1,0 +1,47 @@
+name: FCDE R2 Kubo release recovery
+on:
+  push:
+    branches: [research/fcde-r2-kubo-release]
+permissions:
+  contents: read
+jobs:
+  kubo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Acquire exact official GitHub release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p fcde-r2-results "$RUNNER_TEMP/fcde-kubo"
+          cd "$RUNNER_TEMP/fcde-kubo"
+          version=v0.34.1
+          archive="kubo_${version}_linux-amd64.tar.gz"
+          curl -fsSL --connect-timeout 10 --max-time 30 "https://api.github.com/repos/ipfs/kubo/releases/tags/$version" -o release.json
+          python3 -c 'import json,sys;r=json.load(open("release.json"));assert r["tag_name"]=="v0.34.1";a={x["name"]:x for x in r["assets"]};n=sys.argv[1];assert n in a and n+".sha512" in a;print(a[n]["browser_download_url"]);print(a[n+".sha512"]["browser_download_url"])' "$archive" > urls
+          mapfile -t urls < urls
+          [[ "${urls[0]}" == "https://github.com/ipfs/kubo/releases/download/$version/$archive" ]]
+          [[ "${urls[1]}" == "https://github.com/ipfs/kubo/releases/download/$version/$archive.sha512" ]]
+          curl -fsSL --connect-timeout 10 --max-time 90 "${urls[0]}" -o "$archive"
+          curl -fsSL --connect-timeout 10 --max-time 30 "${urls[1]}" -o "$archive.sha512"
+          expected="$(awk 'NR==1 {print $1}' "$archive.sha512")"
+          [[ "$expected" =~ ^[0-9a-fA-F]{128}$ ]]
+          printf '%s  %s\n' "$expected" "$archive" | sha512sum -c -
+          sha512sum "$archive" | tee "$GITHUB_WORKSPACE/fcde-r2-results/kubo-distribution.sha512"
+          tar -xzf "$archive" kubo/ipfs
+          "$PWD/kubo/ipfs" version | grep -Fx 'ipfs version 0.34.1'
+      - name: Execute isolated native trial
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p fcde-r2-results
+          sudo unshare --net -- sh -c 'ip link set lo up; exec runuser -u "$1" -- "$2" research/fcde_r2_kubo.py "$3"' sh "$USER" "$(command -v python3)" "$RUNNER_TEMP/fcde-kubo/kubo/ipfs" 2>&1 | tee fcde-r2-results/kubo.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: fcde-r2-kubo-release
+          path: fcde-r2-results/
+          retention-days: 7
