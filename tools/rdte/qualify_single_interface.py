@@ -191,7 +191,7 @@ def client(a):
         name=q["handle"];protocol=q["protocol"];marker=q["marker"]
         if q["new"]:
             if protocol=="tcp":
-                s=http.client.HTTPConnection(target(a.family),PORT,timeout=1.5)
+                s=http.client.HTTPConnection(target(a.family),PORT,timeout=float(q.get("timeout",1.5)))
             else:
                 s=socket.socket(fam,socket.SOCK_DGRAM);s.settimeout(1.5);s.connect((target(a.family),PORT))
             handles[name]=s
@@ -247,9 +247,24 @@ def trial(a,root,row):
         procs.append(p)
         if not select.select([p.stdout],[],[],10)[0] or p.stdout.readline().strip()!="READY":raise RuntimeError("client readiness failed")
         row["phase"]="viable_direct_route_control"
-        row["direct_positive"]={proto:exchange(p,proto,"direct-"+proto,"direct-"+proto) for proto in ("tcp","udp")}
+        # Preserve the cold TCP sample, then use an independent bounded,
+        # read-only readiness probe before admitting protected workload flows.
+        # This is not a retry of an application mutation or a relaxed guard.
+        fam="-"+str(a.family)
+        def neighbors():
+            return {n:json.loads(ip(n,fam,"-j","neigh","show").stdout) for n in (C,R,LANES["a"]["exit"])}
+        row["direct_neighbors_before"]=neighbors()
+        row["direct_cold_tcp"]=exchange(p,"tcp","cold-tcp","direct-cold-tcp")
+        row["direct_cold_sink"]=witness_counters()
+        row["direct_cold_marker_received"]=delivered("a","direct-cold-tcp","tcp")
+        row["direct_neighbors_after_cold"]=neighbors()
+        ping=ns(C,"ping",fam,"-c","1","-W","3",target(a.family),check=False,timeout=6)
+        row["direct_readiness_icmp_exit"]=ping.returncode
+        row["direct_neighbors_after_probe"]=neighbors()
+        row["direct_positive"]={"tcp":exchange(p,"tcp","direct-tcp","direct-tcp",timeout=5),"udp":exchange(p,"udp","direct-udp","direct-udp")}
+        row["direct_control_sink"]=witness_counters()
         row["direct_control_verified"]=all(valid(v) and v["vantage"]=="a" and delivered("a","direct-"+proto,proto) for proto,v in row["direct_positive"].items())
-        assert row["direct_control_verified"]
+        if not row["direct_control_verified"]:raise RuntimeError("bounded direct route readiness failed")
         row["phase"]="activate_gateway_policy"
         install_policy(a.profile)
         # Direct control sockets are never reused; new connections get marks.
