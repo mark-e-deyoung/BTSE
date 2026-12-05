@@ -12,27 +12,22 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Acquire exact official GitHub release assets
+      - name: Acquire exact versioned official OCI distribution
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p fcde-r2-results "$RUNNER_TEMP/fcde-kubo"
-          cd "$RUNNER_TEMP/fcde-kubo"
-          version=v0.34.1
-          archive="kubo_${version}_linux-amd64.tar.gz"
-          curl -fsSL --connect-timeout 10 --max-time 30 "https://api.github.com/repos/ipfs/kubo/releases/tags/$version" -o release.json
-          python3 -c 'import json,sys;r=json.load(open("release.json"));assert r["tag_name"]=="v0.34.1";a={x["name"]:x for x in r["assets"]};n=sys.argv[1];assert n in a and n+".sha512" in a;print(a[n]["browser_download_url"]);print(a[n+".sha512"]["browser_download_url"])' "$archive" > urls
-          mapfile -t urls < urls
-          [[ "${urls[0]}" == "https://github.com/ipfs/kubo/releases/download/$version/$archive" ]]
-          [[ "${urls[1]}" == "https://github.com/ipfs/kubo/releases/download/$version/$archive.sha512" ]]
-          curl -fsSL --connect-timeout 10 --max-time 90 "${urls[0]}" -o "$archive"
-          curl -fsSL --connect-timeout 10 --max-time 30 "${urls[1]}" -o "$archive.sha512"
-          expected="$(awk 'NR==1 {print $1}' "$archive.sha512")"
-          [[ "$expected" =~ ^[0-9a-fA-F]{128}$ ]]
-          printf '%s  %s\n' "$expected" "$archive" | sha512sum -c -
-          sha512sum "$archive" | tee "$GITHUB_WORKSPACE/fcde-r2-results/kubo-distribution.sha512"
-          tar -xzf "$archive" kubo/ipfs
-          "$PWD/kubo/ipfs" version | grep -Fx 'ipfs version 0.34.1'
+          mkdir -p fcde-r2-results "$RUNNER_TEMP/fcde-kubo/kubo"
+          timeout 100s docker pull --platform linux/amd64 ipfs/kubo:v0.34.1
+          ref="$(docker image inspect --format '{{index .RepoDigests 0}}' ipfs/kubo:v0.34.1)"
+          [[ "$ref" =~ ^(docker.io/)?ipfs/kubo@sha256:[0-9a-f]{64}$ ]]
+          echo "$ref" | tee fcde-r2-results/kubo-oci-ref.txt
+          docker image inspect --format '{{.Id}} {{.Architecture}} {{.Os}}' "$ref" | tee fcde-r2-results/kubo-image.txt
+          id="$(docker create --network none --entrypoint /bin/false "$ref")"
+          trap 'docker rm -v "$id" >/dev/null' EXIT
+          docker cp "$id:/usr/local/bin/ipfs" "$RUNNER_TEMP/fcde-kubo/kubo/ipfs"
+          chmod 755 "$RUNNER_TEMP/fcde-kubo/kubo/ipfs"
+          sha256sum "$RUNNER_TEMP/fcde-kubo/kubo/ipfs" | tee fcde-r2-results/kubo-binary.sha256
+          "$RUNNER_TEMP/fcde-kubo/kubo/ipfs" version | grep -Fx 'ipfs version 0.34.1'
       - name: Execute isolated native trial
         shell: bash
         run: |
