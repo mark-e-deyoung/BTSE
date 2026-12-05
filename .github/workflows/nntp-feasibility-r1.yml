@@ -1,0 +1,30 @@
+name: NNTP feasibility R1
+on:
+  push:
+    branches: [research/nntp-feasibility-r1]
+permissions:
+  contents: read
+jobs:
+  screening:
+    name: "NNTP fixture signal ${{ matrix.signal }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        signal: ['0.40', '0.70', '0.95']
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run loopback-only experiment
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 --version
+          python3 research/nntp_feasibility_r1.py "${{ matrix.signal }}" | tee nntp-results.jsonl
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nntp-r1-${{ matrix.signal }}
+          path: nntp-results.jsonl
+          retention-days: 7
