@@ -1,0 +1,79 @@
+name: R60 BTSE exact public native provider preflight
+on:
+  pull_request:
+    types: [opened, synchronize]
+    paths:
+      - 'rdte/r60/**'
+      - '.github/workflows/r60-native-provider-source-gate.yml'
+permissions:
+  contents: read
+jobs:
+  source-pinned-preflight:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r60-native-provider-source-gate-20261211'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: SemperSupra/agent-dispatch
+          ref: b82f998abb2596e99b2ab5f8cdca22d53ec84c3f
+          path: public-upstream
+          persist-credentials: false
+      - name: Static evidence of missing registered and dispatched BTSE native provider
+        run: |
+          set -euo pipefail
+          test "$(git -C public-upstream rev-parse HEAD)" = b82f998abb2596e99b2ab5f8cdca22d53ec84c3f
+          export PYTHONDONTWRITEBYTECODE=1
+          mkdir -p evidence
+          git rev-parse HEAD > evidence/btse-source.txt
+          python3 rdte/r60/provider_source_gate.py --public-ad-root public-upstream --out evidence/preflight.json
+          python3 - <<'PY'
+          import json
+          r=json.load(open("evidence/preflight.json",encoding="utf-8"))
+          assert r["classification"]=="HELD_SOURCE_REVIEW_ONLY"
+          assert {"PROVIDER_REGISTRY","EXECUTOR_DISPATCH","NATIVE_INGRESS","AUTHORITY"}.issubset(r["missing_or_unverified"])
+          assert r["native_executed"] is False and r["provider_admitted"] is False
+          assert r["automatic_actions_allowed"] is False and r["candidate_archive_bytes_reverified"] is False
+          print("SOURCE_BOUND_HELD_NOT_ADMITTED")
+          PY
+          echo 'PUBLIC_SOURCE_REVIEW_ONLY; native/transport/registration/apply NOT_RUN' > evidence/scope.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r60-native-provider-preflight
+          path: evidence/
+          retention-days: 7
+
+  negative-contract-fixtures:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r60-native-provider-source-gate-20261211'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: SemperSupra/agent-dispatch
+          ref: b82f998abb2596e99b2ab5f8cdca22d53ec84c3f
+          path: public-upstream
+          persist-credentials: false
+      - name: Generated-only source and admission refusal cases
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          mkdir -p evidence
+          git rev-parse HEAD > evidence/btse-source.txt
+          python3 rdte/r60/test_provider_source_gate.py --public-ad-root public-upstream 2>&1 | tee evidence/tests.txt
+          echo 'GENERATED_NEGATIVE_FIXTURES; no native guest, remote control or release' > evidence/scope.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r60-provider-negative-contracts
+          path: evidence/
+          retention-days: 7
