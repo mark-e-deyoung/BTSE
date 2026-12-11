@@ -155,7 +155,7 @@ func TestR32GrantRevokedDuringReadSuppressesDelivery(t *testing.T){
  b,_,err:=engine.Acquire(context.Background(),spec,p,reader)
  if !errors.Is(err,ErrAuthority)||len(b)!=0{t.Fatalf("revoked effect released bytes=%d error=%v",len(b),err)}
  if err:=store.RecoverExclusive();err!=nil{t.Fatal(err)}
- if _,err:=engine.Acquire(context.Background(),spec,p,&measuredReader{data:raw});!errors.Is(err,ErrAuthority){
+ if _,_,err:=engine.Acquire(context.Background(),spec,p,&measuredReader{data:raw});!errors.Is(err,ErrAuthority){
   t.Fatal("revoked task reused after UNKNOWN",err)
  }
  t.Log("R32_MID_READ checked_current_grant_after_piece=true no_delivery=true unconfirmed_task_requires_reconciliation=true")
