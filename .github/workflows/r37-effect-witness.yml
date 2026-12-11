@@ -1,0 +1,39 @@
+name: R37 source-bound verified effect to signed causal trace
+on:
+  pull_request:
+    paths:
+      - 'rdte/r26/task/effect_witness*'
+      - 'rdte/r25/trace/**'
+      - '.github/workflows/r37-effect-witness.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  trace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ['1.23.2','1.27.1']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - name: Run exact ledger-joined resource effect and signed causal tests
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go test -race -count=3 -v ./rdte/r26/task ./rdte/r25/trace 2>&1 | tee evidence/r37-causal.txt
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go vet ./rdte/r26/task ./rdte/r25/trace
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r37-effect-${{ matrix.go }}
+          path: evidence/
+          retention-days: 7
