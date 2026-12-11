@@ -1,0 +1,40 @@
+name: R46 BCE shortlist hash-pinned handoff and BTSE service convergence
+on:
+  pull_request:
+    paths:
+      - 'rdte/r45/handoff/**'
+      - '.github/workflows/r46-bce-convergence.yml'
+      - '.github/workflows/r42-fixture-oci.yml'
+      - '.github/workflows/r44-convergence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  all-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ['1.23.2','1.27.1']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - name: Review read-only BCE schema, budget, Unix service, task and signed effect on one SHA
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go test -p 1 -race -count=2 -v ./rdte/r25/planner ./rdte/r40/selection ./rdte/r45/handoff ./rdte/r41/runtime ./rdte/r38/client ./rdte/r26/task ./rdte/r25/trace 2>&1 | tee evidence/r46-fanin.txt
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go vet ./rdte/r25/planner ./rdte/r40/selection ./rdte/r45/handoff ./rdte/r41/runtime ./rdte/r38/client ./rdte/r38/cmd ./rdte/r40/cmd ./rdte/r26/task ./rdte/r25/trace
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r46-bce-handoff-${{ matrix.go }}
+          path: evidence/
+          retention-days: 7

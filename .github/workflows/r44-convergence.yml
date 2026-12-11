@@ -7,6 +7,8 @@ on:
       - 'rdte/r41/runtime/**'
       - 'rdte/r26/task/**'
       - '.github/workflows/r44-convergence.yml'
+      - 'rdte/r45/handoff/**'
+      - '.github/workflows/r46-bce-convergence.yml'
   workflow_dispatch:
 permissions:
   contents: read

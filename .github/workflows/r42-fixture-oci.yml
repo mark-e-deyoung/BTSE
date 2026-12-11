@@ -8,6 +8,8 @@ on:
       - 'rdte/r40/**'
       - 'rdte/r25/planner/**'
       - '.github/workflows/r44-convergence.yml'
+      - 'rdte/r45/handoff/**'
+      - '.github/workflows/r46-bce-convergence.yml'
   workflow_dispatch:
 permissions:
   contents: read
