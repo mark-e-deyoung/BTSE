@@ -1,0 +1,34 @@
+name: R26 durable multi-target task journal research
+on:
+  pull_request:
+    paths:
+      - 'rdte/r26/task/**'
+      - '.github/workflows/r26-task-journal.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  journal:
+    name: task-journal-generated-only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.2'
+          cache: false
+      - name: Run offline race, crash, revocation and integrity qualification
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          GO111MODULE=off go test -race -count=3 -v ./rdte/r26/task 2>&1 | tee evidence/r26-task-journal.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r26-task-journal
+          path: evidence/
+          retention-days: 7
