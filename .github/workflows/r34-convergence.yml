@@ -1,0 +1,40 @@
+name: R34 native journal ownership and external-grant convergence
+on:
+  pull_request:
+    paths:
+      - 'rdte/r26/task/external_grant*.go'
+      - 'rdte/r26/task/r34_convergence_test.go'
+      - '.github/workflows/r34-convergence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualify:
+    name: r34-${{ matrix.arm }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [Go123, Go127]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.arm == 'Go123' && '1.23.2' || '1.27.1' }}
+          cache: false
+      - name: Run same-source native-shape resource, HLIB-projection and Linux exclusive-owner tests
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go test -race -count=3 -v ./rdte/r26/task 2>&1 | tee evidence/r34-${{ matrix.arm }}.txt
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go vet ./rdte/r26/task
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r34-${{ matrix.arm }}
+          path: evidence/
+          retention-days: 7
