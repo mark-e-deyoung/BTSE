@@ -1,0 +1,40 @@
+name: R43 immutable-cost advisory CLI for agents and automation
+on:
+  pull_request:
+    paths:
+      - 'rdte/r40/cmd/**'
+      - 'rdte/r40/selection/preview_cli_test.go'
+      - '.github/workflows/r43-advisory-cli.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cli:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ['1.23.2','1.27.1']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - name: Run actual bounded source-safe CLI with no actor/credential network
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          GO111MODULE=off GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go build -trimpath -o /tmp/btse-r43-advisory ./rdte/r40/cmd
+          GO111MODULE=off GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go test -race -count=2 -v ./rdte/r40/selection 2>&1 | tee evidence/r43-cli.txt
+          GO111MODULE=off GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go vet ./rdte/r40/selection ./rdte/r40/cmd
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r43-advisory-${{ matrix.go }}
+          path: evidence/
+          retention-days: 7
