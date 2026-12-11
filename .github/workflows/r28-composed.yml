@@ -6,6 +6,8 @@ on:
       - 'rdte/r27/journalctl/**'
       - 'rdte/r27/test_native_task.py'
       - '.github/workflows/r28-composed.yml'
+      - 'rdte/r45/handoff/**'
+      - '.github/workflows/r46-bce-convergence.yml'
   workflow_dispatch:
 permissions:
   contents: read
