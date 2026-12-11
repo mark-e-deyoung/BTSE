@@ -58,20 +58,21 @@ jobs:
           STATE=/tmp/btse-r42-generated-owned
           cleanup() { docker rm -f btse-r42-ci >/dev/null 2>&1 || true; sudo rm -rf "$STATE"; }
           trap cleanup EXIT
+          command -v setpriv
           sudo mkdir -p "$STATE"
           sudo chown 10001:10001 "$STATE"
           sudo chmod 0700 "$STATE"
           docker run --name btse-r42-ci --network none --read-only --user 10001:10001 --cap-drop ALL --security-opt no-new-privileges --pids-limit 64 --memory 128m -e BTSE_R42_GENERATED_ONLY=1 --mount type=bind,source="$STATE",target=/state -d btse-r42:fixture
           probe() {
             for i in $(seq 1 40); do
-              if sudo -u '#10001' curl --silent --fail --unix-socket "$STATE/btse.sock" http://localhost/healthz > evidence/health.json; then return 0; fi
+              if sudo setpriv --reuid=10001 --regid=10001 --clear-groups curl --silent --fail --unix-socket "$STATE/btse.sock" http://localhost/healthz > evidence/health.json; then return 0; fi
               sleep .1
             done
             docker logs btse-r42-ci || true
             return 1
           }
           taskcall() {
-            BTSE_R42_GENERATED_ONLY=1 /tmp/btse-r42-fixture "$1" | sudo -u '#10001' /tmp/btse-r42-cli -socket "$STATE/btse.sock"
+            BTSE_R42_GENERATED_ONLY=1 /tmp/btse-r42-fixture "$1" | sudo setpriv --reuid=10001 --regid=10001 --clear-groups /tmp/btse-r42-cli -socket "$STATE/btse.sock"
           }
           probe
           python3 -c 'import json; d=json.load(open("evidence/health.json")); assert d["production_ready"] is False and d["acquisition_api"] is False'
