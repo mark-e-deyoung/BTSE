@@ -1,0 +1,63 @@
+name: R56 fixed closed transport projection and hosted import
+on:
+  pull_request:
+    types: [opened, synchronize]
+    paths:
+      - 'rdte/r56/**'
+      - '.github/workflows/r56-closed-transport.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  projection:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r56-closed-transport-20261211'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Fetch and independently verify the one original public fixture
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/mark-e-deyoung/BTSE/actions/artifacts/16503231250/zip > "$RUNNER_TEMP/r51.zip"
+          export PYTHONPATH="$PWD/rdte/r52:$PWD/rdte/r56" PYTHONDONTWRITEBYTECODE=1
+          mkdir -p evidence
+          git rev-parse HEAD > evidence/source.txt
+          python3 rdte/r56/test_projection.py "$RUNNER_TEMP/r51.zip" 2>&1 | tee evidence/tests.txt
+          python3 rdte/r56/project_transport.py "$RUNNER_TEMP/r51.zip" --out evidence/transport
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r56-closed-transport-projection
+          path: evidence/
+          retention-days: 7
+  hosted-import:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r56-closed-transport-20261211'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Compare original, strict OCI and closed Docker load without executing image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/mark-e-deyoung/BTSE/actions/artifacts/16503231250/zip > "$RUNNER_TEMP/r51.zip"
+          unset GH_TOKEN
+          export PYTHONPATH="$PWD/rdte/r52:$PWD/rdte/r56" PYTHONDONTWRITEBYTECODE=1
+          mkdir -p evidence
+          git rev-parse HEAD > evidence/source.txt
+          python3 rdte/r56/observe_import.py "$RUNNER_TEMP/r51.zip" --out evidence/import
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r56-hosted-import-comparison
+          path: evidence/
+          retention-days: 7
