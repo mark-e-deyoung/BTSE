@@ -1,0 +1,48 @@
+name: FCDE R5 independent resilience and evidence qualification
+on:
+  push:
+    branches: [research/fcde-r5-resilience-evidence-20261211]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    name: FCDE R5 ${{ matrix.batch }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        batch: [sync, identity, transport]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Record source and toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p fcde-r5-results .fcde-go-cache
+          git rev-parse HEAD | tee fcde-r5-results/head.txt
+          go version | tee fcde-r5-results/go-version.txt
+      - name: Execute isolated generated-only, Go race and vet
+        shell: bash
+        env:
+          BATCH: ${{ matrix.batch }}
+        run: |
+          set -euo pipefail
+          sudo unshare --net -- sh -c '
+            set -eu
+            ip link set lo up
+            test -z "$(ip -4 route show default)"
+            test -z "$(ip -6 route show default)"
+            exec runuser -u "$1" -- env GO111MODULE=off GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local GOCACHE="$4" sh -ec "
+              $2 vet ./research/fcde_r5/$3
+              $2 test -race -count=1 -v ./research/fcde_r5/$3
+            "
+          ' sh "$USER" "$(command -v go)" "$BATCH" "$GITHUB_WORKSPACE/.fcde-go-cache" 2>&1 | tee "fcde-r5-results/$BATCH.log"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: fcde-r5-${{ matrix.batch }}
+          path: fcde-r5-results/
+          retention-days: 7
