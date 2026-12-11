@@ -38,9 +38,10 @@ def rules(port,limit):
 
 def quota_used():
     out=run("nft","list","quota","inet","btse_r35","recv_budget")
-    m=re.search(r"used\s+(\d+)\s+bytes",out)
+    m=re.search(r"used\s+(\d+)\s+(bytes|kbytes|mbytes|gbytes)",out)
     if not m:raise AssertionError("unreadable named kernel quota: "+out)
-    return int(m.group(1))
+    multipliers={"bytes":1,"kbytes":1024,"mbytes":1024**2,"gbytes":1024**3}
+    return int(m.group(1))*multipliers[m.group(2)],m.group(2)=="bytes
 
 def drops():
     out=run("nft","list","chain","inet","btse_r35","input")
@@ -86,7 +87,7 @@ def arm(label,limit,payload):
         client.close()
     thread.join(timeout=3)
     after=lo_rx()
-    used=quota_used();dropped,dropped_bytes=drops()
+    used,quota_exact=quota_used();dropped,dropped_bytes=drops()
     assert after>before, "no kernel interface witness"
     if label=="under":
         assert received==payload and dropped==0,("under-budget denied",received,dropped)
@@ -94,7 +95,7 @@ def arm(label,limit,payload):
         assert 0<=received<payload and dropped>0 and timeout,("overbudget not fenced",received,dropped,timeout)
     print("R35_PACKET_QUOTA "+json.dumps({
        "arm":label,"limit_packet_bytes":limit,"generated_sent_bytes":payload,
-       "received_app_bytes":received,"quota_used_kernel_bytes":used,
+       "received_app_bytes":received,"quota_used_display_bytes":used,"quota_used_display_exact":quota_exact,
        "kernel_drop_packets":dropped,"kernel_drop_bytes":dropped_bytes,
        "lo_rx_delta_bytes_both_directions":after-before,"timeout":timeout,
        "host_affected":False,"external_peers":False,
