@@ -23,16 +23,7 @@ def mapping(value, code):
     b.require(type(value) is dict, code)
     return value
 
-def equal_json(left, right):
-    """JSON structural equality with strict scalar types (True is not 1)."""
-    if type(left) is not type(right):
-        return False
-    if type(right) is dict:
-        return (all(type(k) is str for k in left) and left.keys() == right.keys()
-                and all(equal_json(left[k], v) for k, v in right.items()))
-    if type(right) is list:
-        return len(left) == len(right) and all(equal_json(a, c) for a, c in zip(left, right))
-    return left == right
+equal_json = b.typed_json_equal
 
 def text(value):
     return type(value) is str and 0 < len(value) <= 128 and value.strip() == value
@@ -81,7 +72,7 @@ def app_readback(transport, expected, envelope):
     rows = envelope.get("app_rows")
     b.require(type(rows) is list and len(rows) <= 1, "APP_CARDINALITY")
     if not rows:
-        b.require(envelope.get("app_config") is None, "ABSENT_CONFIG_CONFLICT")
+        b.require("app_config" in envelope and envelope["app_config"] is None, "ABSENT_CONFIG_CONFLICT")
         return result("APP_QUERY_EMPTY_NOT_ABSENCE_PROOF", ctx, app_present=False)
     row = mapping(rows[0], "APP_ROW")
     b.require(row.get("id") == b.APP and row.get("name") == b.APP
