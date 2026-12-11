@@ -8,6 +8,7 @@ import (
  "encoding/hex"
  "encoding/json"
  "errors"
+ "io"
  "net"
  "net/http"
  "os"
