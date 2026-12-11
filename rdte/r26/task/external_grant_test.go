@@ -54,10 +54,10 @@ func TestR32ExternalCredentialAndGrantUsedBySharedTaskAPI(t *testing.T){
  spec:=specForPiece(p,16384,"r32-admitted-task")
  h:=api.Handler()
  req:=postAPI(h,"/v1/tasks/prepare",taskEnvelope{Spec:spec,Plan:p},r32Token,nil)
- if req.Code!=http.StatusOK||source.grantCount()!=1{t.Fatalf("prepared without current broker evidence %d",req.Code)}
+ if req.Code!=http.StatusOK||source.grantCount()!=2{t.Fatalf("prepared without current broker evidence %d",req.Code)}
  reader:=&measuredReader{data:raw}
  bytes,receipt,err:=api.Engine.Acquire(context.Background(),spec,p,reader)
- if err!=nil||len(bytes)!=len(desc)||receipt.VerifiedPieceBytes!=8089||source.grantCount()!=3{
+ if err!=nil||len(bytes)!=len(desc)||receipt.VerifiedPieceBytes!=8089||source.grantCount()!=4{
   t.Fatalf("effect not broker-fenced %+v reads=%d err=%v",receipt,source.grantCount(),err)
  }
  status:=postAPI(h,"/v1/tasks/status",taskStatus{Spec:spec},r32Token,nil)
@@ -69,7 +69,7 @@ func TestR32ExternalCredentialAndGrantUsedBySharedTaskAPI(t *testing.T){
  if result:=postAPI(h,"/v1/tasks/cancel",taskStatus{Spec:spec},r32Token,nil);result.Code!=403{
   t.Fatalf("revoked authority retained control rights %d",result.Code)
  }
- t.Log("R32_EXTERNAL valid_credential=true fresh_grant_checks_before_prepare_pre_and_post_effect=true post_revocation_read_denied=true")
+ t.Log("R32_EXTERNAL valid_credential=true prepare_checks=2 effect_checks=2 post_revocation_read_denied=true")
 }
 func TestR32BrokerAndProviderFailureDenyBeforeResourceRead(t *testing.T){
  p,raw,_:=fixturePlan()
