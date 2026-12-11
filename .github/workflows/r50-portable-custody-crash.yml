@@ -1,4 +1,4 @@
-name: R50B generated-only portable custody and managed crash recovery
+name: R51 native architecture and generated-only capsule input
 on:
   pull_request:
     paths:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-go@v5
         with:
@@ -72,12 +72,22 @@ jobs:
           path: evidence/
           retention-days: 7
   managed-crash-recovery:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+            machine: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+            machine: aarch64
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-go@v5
         with:
@@ -90,11 +100,18 @@ jobs:
           mkdir -p evidence rdte/r42/bin
           export GO111MODULE=off GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local CGO_ENABLED=0
           git rev-parse HEAD | tee evidence/source.txt
+          uname -m | tee evidence/host-arch.txt
+          test "$(uname -m)" = "${{ matrix.machine }}"
+          test "$(go env GOARCH)" = "${{ matrix.arch }}"
+          go version | tee -a evidence/host-arch.txt
           go build -trimpath -tags btse_generated_fixture -o rdte/r42/bin/btse-r42-server ./rdte/r42/fixture-runtime
           go build -trimpath -o /tmp/btse-r50-cli ./rdte/r38/cmd
           go build -trimpath -tags btse_generated_fixture -o /tmp/btse-r50-request ./rdte/r42/fixture-request
           docker build --network none --build-arg SOURCE_REVISION="$(git rev-parse HEAD)" -f rdte/r42/Containerfile.fixture -t btse-r50:fixture .
           docker image inspect --format '{{.Id}}' btse-r50:fixture | tee evidence/image.txt
+          test "$(docker image inspect --format '{{.Architecture}}' btse-r50:fixture)" = "${{ matrix.arch }}"
+          test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' btse-r50:fixture)" = "$(git rev-parse HEAD)"
+          file rdte/r42/bin/btse-r42-server /tmp/btse-r50-cli | tee evidence/elf.txt
       - name: Duplicate prepare, stale-socket refusal, fixture-managed recovery and terminal persistence
         shell: bash
         run: |
@@ -175,9 +192,52 @@ jobs:
           test "$(cat evidence/isolation.txt)" = 'none true 10001:10001'
           docker stop btse-r50-ci
           echo 'R50B direct_stale_restart_refused=true fixture_managed_recovery=true queued_preserved=true http_401=true cancelled_terminal_preserved=true generated_only=true' | tee evidence/result.txt
+      - name: Export only the tested unpushed amd64 generated fixture as a candidate input
+        if: matrix.arch == 'amd64'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p capsule-input
+          before=$(docker image inspect --format '{{.Id}}' btse-r50:fixture)
+          docker save -o capsule-input/fixture-image.tar btse-r50:fixture
+          docker image rm btse-r50:fixture
+          docker load -i capsule-input/fixture-image.tar
+          test "$(docker image inspect --format '{{.Id}}' btse-r50:fixture)" = "$before"
+          # The manifest is a product-owned input, NOT an admitted Foundry
+          # control bundle or provider registration. No registry or deployment.
+          python3 - "$(git rev-parse HEAD)" "$before" <<'PY'
+          import hashlib,json,pathlib,sys
+          root=pathlib.Path("capsule-input")
+          image=root/"fixture-image.tar"
+          h=hashlib.sha256()
+          with image.open("rb") as f:
+              for chunk in iter(lambda:f.read(1024*1024),b""):
+                  h.update(chunk)
+          receipt={
+              "schema":"btse-generated-capsule-input/v1",
+              "classification":"PREPARED_NOT_ADMITTED",
+              "source_sha":sys.argv[1],
+              "image_id":sys.argv[2],
+              "architecture":"amd64",
+              "archive":{"name":image.name,"bytes":image.stat().st_size,"sha256":h.hexdigest()},
+              "generated_only":True,"network":"none",
+              "production_ready":False,"registry_published":False,
+              "native_truenas_executed":False,
+              "required_native_qualification":["exact target and approved provider","owned state dataset","native lifecycle and independent readback","bounded generated-only task oracle","retained state and zero residue"]
+          }
+          (root/"manifest.json").write_text(json.dumps(receipt,sort_keys=True,indent=2)+"\n")
+          print("R51 prepared generated-only capsule input, not admitted")
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: r50b-managed-crash-recovery
+          name: r51-native-${{ matrix.arch }}
           path: evidence/
           retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: matrix.arch == 'amd64' && success()
+        with:
+          name: r51-btse-generated-capsule-input
+          path: capsule-input/
+          retention-days: 7
+
