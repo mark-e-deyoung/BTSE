@@ -1,0 +1,68 @@
+name: R59 exact historical evidence diagnostics and static parity
+on:
+  pull_request:
+    types: [opened, synchronize]
+    paths:
+      - 'rdte/r59/**'
+      - '.github/workflows/r59-correlated-diagnostics.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  exact-receipt-projection:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r59-correlated-diagnostics-20261211'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Read exact R58 public receipt archives and project diagnostic views
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/mark-e-deyoung/BTSE/actions/artifacts/16515720792/zip > "$RUNNER_TEMP/r58-kernel.zip"
+          gh api repos/mark-e-deyoung/BTSE/actions/artifacts/16514278006/zip > "$RUNNER_TEMP/r58-regression.zip"
+          unset GH_TOKEN
+          mkdir -p evidence
+          git rev-parse HEAD > evidence/source.txt
+          export PYTHONDONTWRITEBYTECODE=1
+          python3 rdte/r59/diagnostics.py --kernel "$RUNNER_TEMP/r58-kernel.zip" --regression "$RUNNER_TEMP/r58-regression.zip" --out evidence/views
+          python3 rdte/r59/diagnostics.py --kernel "$RUNNER_TEMP/r58-kernel.zip" --regression "$RUNNER_TEMP/r58-regression.zip" --out "$RUNNER_TEMP/repeated-views"
+          diff -r evidence/views "$RUNNER_TEMP/repeated-views"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r59-correlated-diagnostic-views
+          path: evidence/
+          retention-days: 7
+  refusal-and-static-parity:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r59-correlated-diagnostics-20261211'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Independently retrieve public receipts and run semantic and presentation controls
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/mark-e-deyoung/BTSE/actions/artifacts/16515720792/zip > "$RUNNER_TEMP/r58-kernel.zip"
+          gh api repos/mark-e-deyoung/BTSE/actions/artifacts/16514278006/zip > "$RUNNER_TEMP/r58-regression.zip"
+          unset GH_TOKEN
+          mkdir -p evidence
+          git rev-parse HEAD > evidence/source.txt
+          export PYTHONDONTWRITEBYTECODE=1
+          python3 rdte/r59/test_diagnostics.py --kernel "$RUNNER_TEMP/r58-kernel.zip" --regression "$RUNNER_TEMP/r58-regression.zip" 2>&1 | tee evidence/tests.txt
+          echo 'HISTORICAL_RECEIPTS_AND_SYNTHETIC_NEGATIVES_ONLY; browser/native/apply NOT_RUN' > evidence/scope.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r59-diagnostic-controls
+          path: evidence/
+          retention-days: 7
