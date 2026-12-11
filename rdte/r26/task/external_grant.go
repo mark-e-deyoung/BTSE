@@ -5,7 +5,6 @@
 package task
 import (
  "context"
- "errors"
  "time"
 )
 const BrokerAudience="btse-task-v1"
@@ -38,11 +37,12 @@ type ExternalAuthoritySource interface{
 }
 type FreshBrokerFence struct{
  Source ExternalAuthoritySource
+ TrustedIssuer string
  Now func()time.Time
  MaxAge time.Duration
 }
 func (b *FreshBrokerFence)clock()(int64,error){
- if b==nil||b.Source==nil||b.Now==nil||b.MaxAge<=0||b.MaxAge>10*time.Second{
+ if b==nil||b.Source==nil||b.TrustedIssuer==""||b.Now==nil||b.MaxAge<=0||b.MaxAge>10*time.Second{
   return 0,ErrAuthority
  }
  return b.Now().Unix(),nil
@@ -54,7 +54,7 @@ func(b *FreshBrokerFence)fresh(now,observed,expires int64)bool{
 func(b *FreshBrokerFence)Authenticate(ctx context.Context,bearer string)(Caller,error){
  now,err:=b.clock();if err!=nil||bearer==""{return Caller{},ErrAuthority}
  p,err:=b.Source.AuthenticateCaller(ctx,bearer)
- if err!=nil||!valid(p.Scope)||p.Issuer==""||p.EvidenceID==""||
+ if err!=nil||!valid(p.Scope)||p.Issuer!=b.TrustedIssuer||p.EvidenceID==""||
   p.Audience!=BrokerAudience||p.CredentialState!="VALID"||p.ProviderState!="VALID"||
   !b.fresh(now,p.ObservedUnix,p.ExpiresUnix) {return Caller{},ErrAuthority}
  return Caller{Subject:p.Scope.Subject,Target:p.Scope.Target,Manifest:p.Scope.Manifest,
@@ -63,7 +63,7 @@ func(b *FreshBrokerFence)Authenticate(ctx context.Context,bearer string)(Caller,
 func(b *FreshBrokerFence)Check(ctx context.Context,spec Spec)error{
  now,err:=b.clock();if err!=nil||!validSpec(spec){return ErrAuthority}
  p,err:=b.Source.ReadCurrentGrant(ctx,spec.Scope)
- if err!=nil||!valid(p.Scope)||p.Scope!=spec.Scope||p.Issuer==""||
+ if err!=nil||!valid(p.Scope)||p.Scope!=spec.Scope||p.Issuer!=b.TrustedIssuer||
   p.EvidenceID==""||p.ResourceRevision==""||p.Audience!=BrokerAudience||
   p.GrantState!="ACTIVE"||p.ProviderState!="VALID"||
   !b.fresh(now,p.ObservedUnix,p.ExpiresUnix){return ErrAuthority}
@@ -71,4 +71,3 @@ func(b *FreshBrokerFence)Check(ctx context.Context,spec Spec)error{
 }
 var _ RequestAuthenticator=(*FreshBrokerFence)(nil)
 var _ Admission=(*FreshBrokerFence)(nil)
-var _=errors.Is // reserved for external source implementations.
