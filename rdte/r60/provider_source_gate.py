@@ -88,6 +88,15 @@ def registered_ids(registry: dict) -> set[str]:
         require(type(row) is dict and type(row.get("id")) is str and
                 0 < len(row["id"]) <= 80, "INVALID_PROVIDER_ENTRY")
         ids.append(row["id"])
+        # A matching identifier alone is not a reviewed BTSE product provider.
+        # This is only metadata shape, never proof that the probe exists.
+        if row["id"] == PROVIDER:
+            require(row.get("kind") == "foundry-product" and
+                    row.get("product") == "btse" and
+                    row.get("existing_selector") == "btse" and
+                    row.get("probe") == "scripts/truenas_middleware_btse_t6_probe.py" and
+                    row.get("control_artifact") == "btse-t6-control",
+                    "BTSE_PROVIDER_ENTRY_UNREVIEWED")
     require(len(ids) == len(set(ids)), "DUPLICATE_PROVIDER")
     return set(ids)
 
