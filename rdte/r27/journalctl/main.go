@@ -23,7 +23,7 @@ type Command struct {
 }
 func main(){
  if len(os.Args)!=2 {fmt.Fprintln(os.Stderr,"expected journal directory");os.Exit(2)}
- raw,err:=io.ReadAll(io.LimitReader(os.Stdin,16<<10))
+ raw,err:=io.ReadAll(io.LimitReader(os.Stdin,128<<10))
  if err!=nil {fail(err)}
  d:=json.NewDecoder(bytesReader(raw));d.DisallowUnknownFields()
  var q Command
