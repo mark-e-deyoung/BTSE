@@ -1,0 +1,35 @@
+name: R30 shared native task and HTTP control convergence
+on:
+  pull_request:
+    paths:
+      - 'rdte/r26/task/**'
+      - '.github/workflows/r30-control-convergence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  control:
+    name: r30-cross-go-http-control
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.2'
+          cache: false
+      - name: Validate HTTP task interface on same source as native piece engine
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go test -race -count=3 -v -run '^TestR29' ./rdte/r26/task 2>&1 | tee evidence/r30-http.txt
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go vet ./rdte/r26/task
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r30-http-control
+          path: evidence/
+          retention-days: 7
