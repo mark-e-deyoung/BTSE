@@ -76,7 +76,7 @@ func TestR27FailClosedBeforeRead(t *testing.T){
  st,_:=Open(t.TempDir());admit:=&fixtureAdmission{expected:p.Scope}
  engine:=PieceTask{Store:st,Admit:admit}
  reader:=&measuredReader{data:raw}
- wrong:=specForPiece(p,8132,"too-small")
+ wrong:=specForPiece(p,int64(len(raw)%int(p.PieceLength))-1,"too-small")
  if _,err:=engine.Prepare(context.Background(),wrong,p);!errors.Is(err,ErrPlan){t.Fatalf("underbudget accepted %v",err)}
  if reader.calls!=0{t.Fatal("underbudget read")}
  good:=specForPiece(p,8133,"correct")
