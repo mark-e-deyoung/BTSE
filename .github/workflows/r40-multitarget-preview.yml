@@ -1,0 +1,40 @@
+name: R40 multi-target verified-piece advisory union
+on:
+  pull_request:
+    paths:
+      - 'rdte/r40/selection/**'
+      - 'rdte/r25/planner/**'
+      - 'rdte/r26/task/advisory_closure.go'
+      - '.github/workflows/r40-multitarget-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  selection:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ['1.23.2','1.27.1']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - name: Run existing R25 exhaustive oracle and composed global-target budget tests
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go test -race -count=2 -v ./rdte/r25/planner ./rdte/r40/selection 2>&1 | tee evidence/r40-preview.txt
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go vet ./rdte/r25/planner ./rdte/r40/selection
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r40-preview-${{ matrix.go }}
+          path: evidence/
+          retention-days: 7
