@@ -29,8 +29,7 @@ jobs:
           mkdir -p rdte/r42/bin evidence
           source_sha="$(git rev-parse HEAD)"
           [[ "$source_sha" =~ ^[0-9a-f]{40}$ ]]
-          printf 'R42_SOURCE exact_commit=%s
-' "$source_sha" | tee evidence/source.txt
+          printf 'R42_SOURCE exact_commit=%s\n' "$source_sha" | tee evidence/source.txt
           GO111MODULE=off GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off CGO_ENABLED=0 go build -trimpath -tags btse_generated_fixture -o rdte/r42/bin/btse-r42-server ./rdte/r42/fixture-runtime
           GO111MODULE=off GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off CGO_ENABLED=0 go build -trimpath -o /tmp/btse-r42-cli ./rdte/r38/cmd
           GO111MODULE=off GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off CGO_ENABLED=0 go build -trimpath -tags btse_generated_fixture -o /tmp/btse-r42-fixture ./rdte/r42/fixture-request
@@ -47,8 +46,7 @@ jobs:
           test "$rev" = "$source_sha"
           test "$(docker image inspect --format '{{.Config.User}}' btse-r42:fixture)" = '10001:10001'
           image_id=$(docker image inspect --format '{{.Id}}' btse-r42:fixture)
-          printf 'R42_IMAGE source=%s image_id=%s OCI_fixture_only=true
-' "$rev" "$image_id" | tee evidence/image.txt
+          printf 'R42_IMAGE source=%s image_id=%s OCI_fixture_only=true\n' "$rev" "$image_id" | tee evidence/image.txt
           if docker run --rm --network none --read-only --user 10001:10001 --cap-drop ALL --security-opt no-new-privileges btse-r42:fixture; then
             echo 'Fixture started without explicit generated-only sentinel' >&2
             exit 1
