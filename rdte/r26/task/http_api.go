@@ -53,6 +53,11 @@ func (api *TaskAPI)Handler()http.Handler{
   if !callerMatches(caller,q.Spec.Scope) || q.Plan.Scope!=q.Spec.Scope {taskFailure(w,403,"SCOPE_DENIED");return}
   receipt,err:=api.Engine.Prepare(r.Context(),q.Spec,q.Plan)
   if err!=nil{taskError(w,err);return}
+  // A grant can change while the journal persists QUEUED. Never report
+  // admitted success without rechecking the upstream owner. The worker
+  // independently rechecks before every effect, and a persisted QUEUED
+  // after revocation cannot be retried under that stale grant.
+  if err:=api.Engine.Admit.Check(r.Context(),q.Spec);err!=nil{taskFailure(w,403,"ADMISSION_CHANGED_DURING_PREPARE");return}
   writeTaskJSON(w,200,map[string]any{"state":receipt.State,"attempt":receipt.Attempt,"request_id":receipt.Spec.RequestID,
    "acquired_bytes":0,"implicit_acquisition":false})
  })
@@ -65,6 +70,10 @@ func (api *TaskAPI)Handler()http.Handler{
   if err:=api.Engine.Admit.Check(r.Context(),q.Spec);err!=nil{taskFailure(w,403,"ADMISSION_DENIED");return}
   record,err:=api.Engine.Store.Status(q.Spec)
   if err!=nil{taskError(w,err);return}
+  // The journal and HLIB/provider are different planes. Re-read authoritative
+  // grant state after obtaining the journal record, before showing any result.
+  // This narrows (but does not eliminate) cross-plane revocation races.
+  if err:=api.Engine.Admit.Check(r.Context(),q.Spec);err!=nil{taskFailure(w,403,"ADMISSION_CHANGED_DURING_READ");return}
   writeTaskJSON(w,200,map[string]any{"state":record.State,"attempt":record.Attempt,
    "verified_piece_bytes":record.ChargedBytes,"range_digest":record.Digest,"request_id":q.Spec.RequestID,
    "authorization_scope":"INSPECTED_RANGE_ONLY"})
