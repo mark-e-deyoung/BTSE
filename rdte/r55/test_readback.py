@@ -53,6 +53,26 @@ class AppTests(unittest.TestCase):
         x=r.app_readback(T,CTX,f)
         self.assertEqual(x["classification"],"APP_QUERY_EMPTY_NOT_ABSENCE_PROOF")
         self.assertFalse(x["cleanup_proven"])
+        del f["app_config"]
+        with self.assertRaises(b.Refusal):
+            r.app_readback(T, CTX, f)
+
+    def test_r54_normalized_comparator_refuses_boolean_integer_and_malformed_rows(self):
+        from test_consumer_contract import ContractTests
+        fixture = ContractTests()
+        fixture.setUp()
+        self.assertEqual(b.check_normalized_observation(T, fixture.observed)["classification"],
+                         "SYNTHETIC_OBSERVATION_CONTRACT_MATCH")
+        for change in ("integer", "phase", "inventory"):
+            x = copy.deepcopy(fixture.observed)
+            if change == "integer":
+                x["compose"]["services"][b.APP]["read_only"] = 1
+            elif change == "phase":
+                x["recovery_phases"][0] = None
+            else:
+                x["final_inventory"] = None
+            with self.subTest(change=change), self.assertRaises(b.Refusal):
+                b.check_normalized_observation(T, x)
 
     def test_exact_typed_config_and_query_agreement(self):
         for k,v in (("read_only",1),("network_mode","host"),("user","0:0"),
