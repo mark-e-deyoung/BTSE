@@ -1,0 +1,40 @@
+name: R38 offline CLI and shared task API journey
+on:
+  pull_request:
+    paths:
+      - 'rdte/r38/**'
+      - 'rdte/r26/task/r38_client_integration_test.go'
+      - '.github/workflows/r38-cli-parity.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  journey:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ['1.23.2','1.27.1']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - name: Build actual CLI and execute Go httptest local task server journey
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go build -o /tmp/btse-r38-cli ./rdte/r38/cmd
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go test -race -count=2 -v ./rdte/r38/client ./rdte/r26/task 2>&1 | tee evidence/r38-cli.txt
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go vet ./rdte/r38/client ./rdte/r38/cmd ./rdte/r26/task
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r38-cli-${{ matrix.go }}
+          path: evidence/
+          retention-days: 7
