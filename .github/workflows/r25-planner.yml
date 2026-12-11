@@ -1,0 +1,32 @@
+name: R25 capped descriptor planner qualification
+on:
+  pull_request:
+    paths:
+      - 'rdte/r25/planner/**'
+      - '.github/workflows/r25-planner.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  planner:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.2'
+          cache: false
+      - name: Run generated-only bounded planner DOE
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          GO111MODULE=off go test -race -count=3 -v ./rdte/r25/planner 2>&1 | tee evidence/r25-planner.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r25-planner
+          path: evidence/
+          retention-days: 7
