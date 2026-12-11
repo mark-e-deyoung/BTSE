@@ -1,0 +1,129 @@
+name: R42 disposable source-stamped rootless OCI fixture lifecycle
+on:
+  pull_request:
+    paths:
+      - 'rdte/r42/**'
+      - '.github/workflows/r42-fixture-oci.yml'
+      - 'rdte/r41/runtime/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  portable-fixture:
+    name: generated-rootless-OCI-no-network
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.2'
+          cache: false
+      - name: Build exact-source generated-only static fixture binary and real CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p rdte/r42/bin evidence
+          source_sha="$(git rev-parse HEAD)"
+          [[ "$source_sha" =~ ^[0-9a-f]{40}$ ]]
+          printf 'R42_SOURCE exact_commit=%s
+' "$source_sha" | tee evidence/source.txt
+          GO111MODULE=off GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off CGO_ENABLED=0 go build -trimpath -tags btse_generated_fixture -o rdte/r42/bin/btse-r42-server ./rdte/r42/fixture-runtime
+          GO111MODULE=off GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off CGO_ENABLED=0 go build -trimpath -o /tmp/btse-r42-cli ./rdte/r38/cmd
+          GO111MODULE=off GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off CGO_ENABLED=0 go build -trimpath -tags btse_generated_fixture -o /tmp/btse-r42-fixture ./rdte/r42/fixture-request
+          test -x rdte/r42/bin/btse-r42-server
+          sha256sum rdte/r42/bin/btse-r42-server >> evidence/source.txt
+          file rdte/r42/bin/btse-r42-server | tee -a evidence/source.txt
+      - name: Build scratch image with exact source stamp and refuse unenrolled fixture startup
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_sha=$(git rev-parse HEAD)
+          docker build --network none --build-arg SOURCE_REVISION="$source_sha" -f rdte/r42/Containerfile.fixture -t btse-r42:fixture .
+          rev=$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' btse-r42:fixture)
+          test "$rev" = "$source_sha"
+          test "$(docker image inspect --format '{{.Config.User}}' btse-r42:fixture)" = '10001:10001'
+          image_id=$(docker image inspect --format '{{.Id}}' btse-r42:fixture)
+          printf 'R42_IMAGE source=%s image_id=%s OCI_fixture_only=true
+' "$rev" "$image_id" | tee evidence/image.txt
+          if docker run --rm --network none --read-only --user 10001:10001 --cap-drop ALL --security-opt no-new-privileges btse-r42:fixture; then
+            echo 'Fixture started without explicit generated-only sentinel' >&2
+            exit 1
+          fi
+      - name: Real nonroot networkless mount, CLI, state restart, cancellation and safe cleanup
+        shell: bash
+        run: |
+          set -euo pipefail
+          STATE=/tmp/btse-r42-generated-owned
+          cleanup() { docker rm -f btse-r42-ci >/dev/null 2>&1 || true; sudo rm -rf "$STATE"; }
+          trap cleanup EXIT
+          sudo mkdir -p "$STATE"
+          sudo chown 10001:10001 "$STATE"
+          sudo chmod 0700 "$STATE"
+          docker run --name btse-r42-ci --network none --read-only --user 10001:10001 --cap-drop ALL --security-opt no-new-privileges --pids-limit 64 --memory 128m -e BTSE_R42_GENERATED_ONLY=1 --mount type=bind,source="$STATE",target=/state -d btse-r42:fixture
+          probe() {
+            for i in $(seq 1 40); do
+              if sudo -u '#10001' curl --silent --fail --unix-socket "$STATE/btse.sock" http://localhost/healthz > evidence/health.json; then return 0; fi
+              sleep .1
+            done
+            docker logs btse-r42-ci || true
+            return 1
+          }
+          taskcall() {
+            BTSE_R42_GENERATED_ONLY=1 /tmp/btse-r42-fixture "$1" | sudo -u '#10001' /tmp/btse-r42-cli -socket "$STATE/btse.sock"
+          }
+          probe
+          python3 -c 'import json; d=json.load(open("evidence/health.json")); assert d["production_ready"] is False and d["acquisition_api"] is False'
+          taskcall prepare | tee evidence/prepared.json
+          python3 -c 'import json; assert json.load(open("evidence/prepared.json"))["state"]=="QUEUED"'
+          taskcall status | tee evidence/queued.json
+          python3 -c 'import json; assert json.load(open("evidence/queued.json"))["state"]=="QUEUED"'
+          docker inspect btse-r42-ci > evidence/docker-inspect.json
+          python3 - <<'PY'
+          import json,os,stat
+          c=json.load(open('evidence/docker-inspect.json'))[0]
+          assert c['HostConfig']['NetworkMode']=='none'
+          assert c['HostConfig']['ReadonlyRootfs'] is True
+          assert c['HostConfig']['Privileged'] is False
+          assert c['Config']['User']=='10001:10001'
+          assert not c['HostConfig']['PortBindings']
+          p=os.stat('/tmp/btse-r42-generated-owned/btse.sock')
+          assert stat.S_ISSOCK(p.st_mode) and stat.S_IMODE(p.st_mode)==0o600 and p.st_uid==10001
+          print('R42_LIFECYCLE network_mode=none rootfs_readonly=true uid=10001 socket_mode=0600 no_exposed_ports=true')
+          PY
+          docker stop btse-r42-ci
+          docker start btse-r42-ci
+          probe
+          taskcall status | tee evidence/reopened.json
+          python3 -c 'import json; assert json.load(open("evidence/reopened.json"))["state"]=="QUEUED"'
+          taskcall cancel | tee evidence/cancelled.json
+          python3 -c 'import json; assert json.load(open("evidence/cancelled.json"))["state"]=="CANCELLED"'
+          docker stop btse-r42-ci
+          docker logs btse-r42-ci > evidence/lifecycle.log 2>&1
+          grep -q 'R42_GENERATED_ONLY CLEAN_SHUTDOWN' evidence/lifecycle.log
+          echo 'R42_LIFECYCLE prepared=QUEUED restart_preserved=true cancelled=CANCELLED clean_shutdown=true' | tee evidence/lifecycle-summary.txt
+          docker rm btse-r42-ci
+      - name: Export unpushed OCI image, reimport and verify immutable identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          before=$(docker image inspect --format '{{.Id}}' btse-r42:fixture)
+          source_sha=$(git rev-parse HEAD)
+          docker save -o evidence/r42-image.tar btse-r42:fixture
+          sha256sum evidence/r42-image.tar | tee evidence/export-sha256.txt
+          docker image rm btse-r42:fixture
+          docker load -i evidence/r42-image.tar
+          after=$(docker image inspect --format '{{.Id}}' btse-r42:fixture)
+          revision=$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' btse-r42:fixture)
+          test "$before" = "$after"
+          test "$revision" = "$source_sha"
+          echo 'R42_CUSTODY unpushed_save_reload_image_id_equal=true exact_source_revision=true no_registry_digest_claim=true' | tee evidence/custody.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r42-rootless-fixture-image
+          path: evidence/
+          retention-days: 7
