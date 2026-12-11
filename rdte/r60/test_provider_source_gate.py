@@ -27,6 +27,14 @@ class GateTests(unittest.TestCase):
         cls.executor_raw = gate.read_pinned(ROOT, "scripts/truenas_existing_probe_capsule_executor.py")
         cls.executors = gate.executor_ids(cls.executor_raw)
 
+    @staticmethod
+    def synthetic_btse_row():
+        # Generated only: a plausible registry shape is never native admission.
+        return {"id": gate.PROVIDER, "kind": "foundry-product", "product": "btse",
+                "existing_selector": "btse",
+                "probe": "scripts/truenas_middleware_btse_t6_probe.py",
+                "control_artifact": "btse-t6-control"}
+
     def state(self, report, name):
         return next(x for x in report["rows"] if x["gate"] == name)
 
@@ -48,7 +56,7 @@ class GateTests(unittest.TestCase):
 
     def test_synthetic_registration_without_dispatch_is_not_ready(self):
         registry = copy.deepcopy(self.registry)
-        registry["providers"].append({"id": gate.PROVIDER, "kind": "foundry-product"})
+        registry["providers"].append(self.synthetic_btse_row())
         report = gate.evaluate(registry, self.targets, self.executors)
         self.assertEqual(self.state(report, "PROVIDER_REGISTRY")["state"], "SOURCE_MATCH")
         self.assertEqual(self.state(report, "EXECUTOR_DISPATCH")["state"], "HELD")
@@ -62,7 +70,7 @@ class GateTests(unittest.TestCase):
 
     def test_synthetic_both_still_require_independent_native_witnesses(self):
         registry = copy.deepcopy(self.registry)
-        registry["providers"].append({"id": gate.PROVIDER, "kind": "foundry-product"})
+        registry["providers"].append(self.synthetic_btse_row())
         report = gate.evaluate(registry, self.targets, self.executors | {gate.PROVIDER})
         self.assertEqual(len(report["missing_or_unverified"]), 6)
         self.assertEqual(self.state(report, "NATIVE_INGRESS")["state"], "UNKNOWN")
@@ -71,6 +79,18 @@ class GateTests(unittest.TestCase):
                     "apply_authorized", "automatic_actions_allowed",
                     "candidate_archive_bytes_reverified"):
             self.assertIs(report[key], False)
+
+    def test_spoofed_provider_id_without_reviewed_metadata_refused(self):
+        for row in ({"id": gate.PROVIDER},
+                    {"id": gate.PROVIDER, "kind": "official-catalog-control"},
+                    dict(self.synthetic_btse_row(), product="different"),
+                    dict(self.synthetic_btse_row(), probe="scripts/anything.py")):
+            with self.subTest(row=row):
+                registry = copy.deepcopy(self.registry)
+                registry["providers"].append(row)
+                with self.assertRaisesRegex(gate.SourceRefusal,
+                                            "BTSE_PROVIDER_ENTRY_UNREVIEWED"):
+                    gate.evaluate(registry, self.targets, self.executors)
 
     def test_duplicate_provider_refused(self):
         registry = copy.deepcopy(self.registry)
