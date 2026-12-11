@@ -1,0 +1,66 @@
+name: R54 BTSE Foundry held consumer and synthetic observation contracts
+on:
+  pull_request:
+    types: [opened, synchronize]
+    paths:
+      - 'rdte/r54/**'
+      - '.github/workflows/r54-foundry-contract.yml'
+permissions:
+  contents: read
+jobs:
+  existing-foundry-planner:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r54-foundry-consumer-contract-20261211'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: SemperSupra/truenas-app-foundry
+          ref: 4b6f6542c9d4e5df21218a3a0e6a04b21a524344
+          path: foundry-source
+          persist-credentials: false
+      - name: Check pinned planner/profile source and held lifecycle decisions
+        run: |
+          set -euo pipefail
+          test "$(git -C foundry-source rev-parse HEAD)" = '4b6f6542c9d4e5df21218a3a0e6a04b21a524344'
+          test "$(git -C foundry-source hash-object tools/foundry_lifecycle.py)" = 'c97f272e7f358bf565318a79e8517670fa4f1029'
+          test "$(git -C foundry-source hash-object .foundry/truenas-target-tracks.json)" = '2a06282f371d9dc0d8d08d3dfde3253b4eae67ff'
+          test "$(git -C foundry-source hash-object .foundry/truenas-compatibility/25.10.7-materialization.json)" = '1320cc849a9cc1e7ff6bd78989fc0e4708397248'
+          export FOUNDRY_ROOT="$PWD/foundry-source" PYTHONDONTWRITEBYTECODE=1
+          mkdir -p evidence
+          git rev-parse HEAD > evidence/source.txt
+          (cd rdte/r54 && python3 -m unittest -v test_consumer_contract.PlanTests) 2>&1 | tee evidence/planner.txt
+          echo 'PREPARED_NOT_ADMITTED; native/apply NOT_RUN' | tee evidence/scope.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r54-held-foundry-planner
+          path: evidence/
+          retention-days: 7
+  synthetic-observation-contract:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r54-foundry-consumer-contract-20261211'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Compare generated-only control and observation cases
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          mkdir -p evidence
+          git rev-parse HEAD > evidence/source.txt
+          (cd rdte/r54 && python3 -m unittest -v test_consumer_contract.ContractTests) 2>&1 | tee evidence/observations.txt
+          echo 'SYNTHETIC_OBSERVATION_CONTRACT_MATCH; native/apply NOT_RUN' | tee evidence/scope.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r54-synthetic-observations
+          path: evidence/
+          retention-days: 7
