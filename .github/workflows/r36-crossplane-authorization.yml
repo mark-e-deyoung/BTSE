@@ -1,0 +1,39 @@
+name: R36 cross-plane authority TOCTOU regression
+on:
+  pull_request:
+    paths:
+      - 'rdte/r26/task/http_api.go'
+      - 'rdte/r26/task/r36_authority_race_test.go'
+      - '.github/workflows/r36-crossplane-authorization.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  authority-race:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ['1.23.2','1.27.1']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - name: Run adversarial interplane race + inherited journal tests
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go test -race -count=3 -v ./rdte/r26/task 2>&1 | tee evidence/r36-auth.txt
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go vet ./rdte/r26/task
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r36-auth-${{ matrix.go }}
+          path: evidence/
+          retention-days: 7
