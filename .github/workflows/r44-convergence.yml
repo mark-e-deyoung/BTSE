@@ -33,7 +33,7 @@ jobs:
           mkdir -p evidence
           GO111MODULE=off GOPROXY=off GOSUMDB=off go build -trimpath -o /tmp/btse-r44-preview ./rdte/r40/cmd
           GO111MODULE=off GOPROXY=off GOSUMDB=off go build -trimpath -o /tmp/btse-r44-task ./rdte/r38/cmd
-          GO111MODULE=off GOPROXY=off GOSUMDB=off go test -race -count=2 -v ./rdte/r25/planner ./rdte/r40/selection ./rdte/r41/runtime ./rdte/r38/client ./rdte/r26/task ./rdte/r25/trace 2>&1 | tee evidence/r44-fanin.txt
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go test -p 1 -race -count=2 -v ./rdte/r25/planner ./rdte/r40/selection ./rdte/r41/runtime ./rdte/r38/client ./rdte/r26/task ./rdte/r25/trace 2>&1 | tee evidence/r44-fanin.txt
           GO111MODULE=off GOPROXY=off GOSUMDB=off go vet ./rdte/r25/planner ./rdte/r40/selection ./rdte/r40/cmd ./rdte/r41/runtime ./rdte/r38/client ./rdte/r38/cmd ./rdte/r26/task ./rdte/r25/trace
       - uses: actions/upload-artifact@v4
         if: always()
