@@ -1,0 +1,42 @@
+name: R49 canonical metainfo + native libtorrent + BTSE task fan-in
+on:
+  pull_request:
+    paths:
+      - 'rdte/r47/metainfo/**'
+      - 'rdte/r48/**'
+      - 'rdte/r45/handoff/**'
+      - '.github/workflows/r49-metainfo-fanin.yml'
+      - '.github/workflows/r48-libtorrent-oracle.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ['1.23.2','1.27.1']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - name: Run exact-head Go v1 parser, BCE cost, local task/CLI, runtime and trace
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go build -o /tmp/btse-r49-native-verify ./rdte/r48/cmd
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go test -p 1 -race -count=2 -v ./rdte/r47/metainfo ./rdte/r45/handoff ./rdte/r40/selection ./rdte/r41/runtime ./rdte/r38/client ./rdte/r26/task ./rdte/r25/trace 2>&1 | tee evidence/r49-exact-head.txt
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go vet ./rdte/r47/metainfo ./rdte/r48/cmd ./rdte/r45/handoff ./rdte/r40/selection ./rdte/r41/runtime ./rdte/r38/client ./rdte/r26/task ./rdte/r25/trace
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r49-v1-fanin-${{ matrix.go }}
+          path: evidence/
+          retention-days: 7
