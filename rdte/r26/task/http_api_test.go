@@ -95,6 +95,14 @@ func TestR29MalformedAndAbsentIdentityService(t *testing.T){
   rr:=httptest.NewRecorder();handler.ServeHTTP(rr,req)
   if rr.Code!=400{t.Fatalf("malformed input accepted %d",rr.Code)}
  }
+ for _,route:=range []string{"/v1/tasks/prepare","/v1/tasks/status","/v1/tasks/cancel"}{
+  r:=httptest.NewRequest(http.MethodGet,route,nil)
+  w:=httptest.NewRecorder();handler.ServeHTTP(w,r)
+  if w.Code!=405||w.Header().Get("Allow")!="POST"{t.Fatalf("GET on task mutation accepted: %s %d",route,w.Code)}
+ }
+ r:=httptest.NewRequest(http.MethodPost,"/v1/capabilities",nil)
+ w:=httptest.NewRecorder();handler.ServeHTTP(w,r)
+ if w.Code!=405||w.Header().Get("Allow")!="GET"{t.Fatalf("POST on capabilities accepted %d",w.Code)}
  api.Auth=nil
  out:=postAPI(api.Handler(),"/v1/tasks/prepare",taskEnvelope{Spec:spec,Plan:p},good,nil)
  if out.Code!=503||reader.calls!=0{t.Fatalf("missing HLIB adapter fail open: %d",out.Code)}
