@@ -34,14 +34,16 @@ type taskStatus struct {
 }
 func (api *TaskAPI)Handler()http.Handler{
  mux:=http.NewServeMux()
- mux.HandleFunc("GET /v1/capabilities",func(w http.ResponseWriter,r *http.Request){
+ mux.HandleFunc("/v1/capabilities",func(w http.ResponseWriter,r *http.Request){
+  if r.Method!=http.MethodGet {w.Header().Set("Allow","GET");taskFailure(w,405,"METHOD_NOT_ALLOWED");return}
   writeTaskJSON(w,200,map[string]any{
    "version":"r29-research-v0","mode":"disabled-by-default-fixture-only",
    "acquisition_api":false,"actions":[]string{"prepare","status","cancel"},
    "audiences":[]string{"automation","agent","human-via-bce"},
    "identity_authority":"EXTERNAL_REQUIRED","transport_authority":"WORKER_ONLY"})
  })
- mux.HandleFunc("POST /v1/tasks/prepare",func(w http.ResponseWriter,r *http.Request){
+ mux.HandleFunc("/v1/tasks/prepare",func(w http.ResponseWriter,r *http.Request){
+  if r.Method!=http.MethodPost {w.Header().Set("Allow","POST");taskFailure(w,405,"METHOD_NOT_ALLOWED");return}
   caller,ok:=api.admit(w,r);if !ok{return}
   var q taskEnvelope
   if !taskDecode(w,r,&q){return}
@@ -51,7 +53,8 @@ func (api *TaskAPI)Handler()http.Handler{
   writeTaskJSON(w,200,map[string]any{"state":receipt.State,"attempt":receipt.Attempt,"request_id":receipt.Spec.RequestID,
    "acquired_bytes":0,"implicit_acquisition":false})
  })
- mux.HandleFunc("POST /v1/tasks/status",func(w http.ResponseWriter,r *http.Request){
+ mux.HandleFunc("/v1/tasks/status",func(w http.ResponseWriter,r *http.Request){
+  if r.Method!=http.MethodPost {w.Header().Set("Allow","POST");taskFailure(w,405,"METHOD_NOT_ALLOWED");return}
   caller,ok:=api.admit(w,r);if !ok{return}
   var q taskStatus
   if !taskDecode(w,r,&q){return}
@@ -63,7 +66,8 @@ func (api *TaskAPI)Handler()http.Handler{
    "verified_piece_bytes":record.ChargedBytes,"range_digest":record.Digest,"request_id":q.Spec.RequestID,
    "authorization_scope":"INSPECTED_RANGE_ONLY"})
  })
- mux.HandleFunc("POST /v1/tasks/cancel",func(w http.ResponseWriter,r *http.Request){
+ mux.HandleFunc("/v1/tasks/cancel",func(w http.ResponseWriter,r *http.Request){
+  if r.Method!=http.MethodPost {w.Header().Set("Allow","POST");taskFailure(w,405,"METHOD_NOT_ALLOWED");return}
   caller,ok:=api.admit(w,r);if !ok{return}
   var q taskStatus
   if !taskDecode(w,r,&q){return}
