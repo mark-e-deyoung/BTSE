@@ -5,6 +5,8 @@ on:
       - 'rdte/r47/metainfo/**'
       - 'rdte/r45/handoff/**'
       - '.github/workflows/r47-v1-metainfo.yml'
+      - 'rdte/r48/**'
+      - '.github/workflows/r49-metainfo-fanin.yml'
   workflow_dispatch:
 permissions:
   contents: read
