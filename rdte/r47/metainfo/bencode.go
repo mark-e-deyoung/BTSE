@@ -4,7 +4,6 @@
 package metainfo
 
 import (
- "bytes"
  "crypto/sha1"
  "crypto/sha256"
  "encoding/hex"
@@ -159,4 +158,3 @@ func VerifyPlan(raw []byte,plan task.PiecePlan)error{
  for i,n:=range m.PieceSHA1{if !strings.EqualFold(plan.PieceSHA1[i],n){return ErrInvalid}}
  return nil
 }
-var _=bytes.Compare
