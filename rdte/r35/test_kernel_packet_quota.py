@@ -41,7 +41,7 @@ def quota_used():
     m=re.search(r"used\s+(\d+)\s+(bytes|kbytes|mbytes|gbytes)",out)
     if not m:raise AssertionError("unreadable named kernel quota: "+out)
     multipliers={"bytes":1,"kbytes":1024,"mbytes":1024**2,"gbytes":1024**3}
-    return int(m.group(1))*multipliers[m.group(2)],m.group(2)=="bytes
+    return int(m.group(1))*multipliers[m.group(2)],m.group(2)=="bytes"
 
 def drops():
     out=run("nft","list","chain","inet","btse_r35","input")
