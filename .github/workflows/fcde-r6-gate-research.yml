@@ -1,0 +1,47 @@
+name: FCDE R6 independent contract and release-critical-path checks
+on:
+  push:
+    branches: [research/fcde-r6-release-contract-20261211]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    name: FCDE R6 ${{ matrix.batch }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        batch: [bridge, release]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Record tested source and Go
+        run: |
+          set -euo pipefail
+          mkdir -p fcde-r6-results .fcde-go-cache
+          git rev-parse HEAD | tee fcde-r6-results/head.txt
+          go version | tee fcde-r6-results/go.txt
+      - name: Qualify in isolated network with no external provider traffic
+        shell: bash
+        env:
+          BATCH: ${{ matrix.batch }}
+        run: |
+          set -euo pipefail
+          sudo unshare --net -- sh -c '
+            set -eu
+            ip link set lo up
+            test -z "$(ip -4 route show default)"
+            test -z "$(ip -6 route show default)"
+            exec runuser -u "$1" -- env GO111MODULE=off GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local GOCACHE="$4" sh -ec "
+              $2 vet ./research/fcde_r6/$3
+              $2 test -race -count=3 -v ./research/fcde_r6/$3
+            "
+          ' sh "$USER" "$(command -v go)" "$BATCH" "$GITHUB_WORKSPACE/.fcde-go-cache" 2>&1 | tee "fcde-r6-results/$BATCH.log"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: fcde-r6-${{ matrix.batch }}
+          path: fcde-r6-results/
+          retention-days: 7
