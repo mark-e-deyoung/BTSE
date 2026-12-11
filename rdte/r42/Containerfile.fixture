@@ -1,0 +1,14 @@
+# GENERATED PUBLIC RDT&E ONLY. NOT A DEPLOYABLE BTSE/HLIB PRODUCT IMAGE.
+# The static fixture binary requires a compile-time tag and explicit environment
+# sentinel. No registry push, real credentials, provider traffic, or app catalog.
+FROM scratch
+ARG SOURCE_REVISION
+LABEL org.opencontainers.image.title="BTSE R42 generated-only disposable fixture" \
+      org.opencontainers.image.revision="${SOURCE_REVISION}" \
+      org.opencontainers.image.version="0.0.0-generated-only" \
+      org.opencontainers.image.description="INSECURE PUBLIC FIXTURE TOKEN - NEVER PUBLISH OR DEPLOY" \
+      org.opencontainers.image.vendor="BTSE public RDT&E" \
+      org.opencontainers.image.licenses="NO_LICENSE_OR_DISTRIBUTION_RIGHTS_CLAIMED"
+COPY --chmod=0555 rdte/r42/bin/btse-r42-server /usr/local/bin/btse-r42-server
+USER 10001:10001
+ENTRYPOINT ["/usr/local/bin/btse-r42-server"]
