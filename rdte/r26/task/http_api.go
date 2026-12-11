@@ -15,6 +15,9 @@ import (
 )
 type Caller struct {
  Subject string
+ Target string
+ Manifest string
+ Access string
  Grant string
  Epoch uint64
 }
@@ -84,7 +87,7 @@ func (api *TaskAPI)Handler()http.Handler{
  })
 }
 func callerMatches(c Caller,s Scope)bool{
- return c.Subject!=""&&c.Subject==s.Subject&&c.Grant==s.Grant&&c.Epoch==s.Epoch&&c.Epoch>0
+ return c.Subject!=""&&c.Subject==s.Subject&&c.Target==s.Target&&c.Manifest==s.Manifest&&c.Access==s.Access&&c.Grant==s.Grant&&c.Epoch==s.Epoch&&c.Epoch>0
 }
 func (api *TaskAPI)admit(w http.ResponseWriter,r *http.Request)(Caller,bool){
  if api==nil||api.Auth==nil||api.Engine==nil||api.Engine.Store==nil||api.Engine.Admit==nil{
