@@ -36,7 +36,7 @@ func Validate(events []Event)(Result,error){
   if i==0 {if e.Parent!=""{return Result{},errors.New("observation cannot inherit authority")}}else{
    if e.Parent!=events[i-1].ID{return Result{},fmt.Errorf("missing exact causal parent at %d",i)}
   }
-  if i<2 {
+  if i==0 {
    if e.Budget!=0 {return Result{},errors.New("observation cannot silently set an acquisition budget")}
   }else if e.Budget!=events[1].Budget {return Result{},fmt.Errorf("budget changed at %d",i)}
   if i==1 && e.Budget<=0 {return Result{},errors.New("plan must have a positive hard budget")}
