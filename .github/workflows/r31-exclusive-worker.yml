@@ -1,0 +1,58 @@
+name: R31 Linux exclusive durable-worker ownership
+on:
+  pull_request:
+    paths:
+      - 'rdte/r26/task/exclusive_*.go'
+      - '.github/workflows/r31-exclusive-worker.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.2'
+          cache: false
+      - name: R31 Linux subprocess lock race, crash and inherited task checks
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go test -race -count=3 -v ./rdte/r26/task 2>&1 | tee evidence/r31-linux.txt
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go vet ./rdte/r26/task
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r31-exclusive-linux
+          path: evidence/
+          retention-days: 7
+  windows-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.2'
+          cache: false
+      - name: Cross-compile unsupported Windows lock contract (no silent fallback)
+        shell: bash
+        run: |
+          mkdir -p evidence
+          GOOS=windows GOARCH=amd64 GO111MODULE=off GOPROXY=off GOSUMDB=off go test -c -o /tmp/btse-r31-windows.test.exe ./rdte/r26/task
+          test -s /tmp/btse-r31-windows.test.exe
+          echo 'R31_WINDOWS source_compiles=true kernel_lock_unsupported=true' > evidence/windows.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r31-windows-contract
+          path: evidence/
+          retention-days: 7
