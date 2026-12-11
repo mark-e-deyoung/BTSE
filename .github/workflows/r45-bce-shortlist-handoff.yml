@@ -1,0 +1,38 @@
+name: R45 BCE read-only shortlist to pinned metainfo budget handoff
+on:
+  pull_request:
+    paths:
+      - 'rdte/r45/handoff/**'
+      - '.github/workflows/r45-bce-shortlist-handoff.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bridge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ['1.23.2','1.27.1']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - name: Run generated BCE shortlist schema and signed-in-source-only attestor negative tests
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go test -p 1 -race -count=2 -v ./rdte/r45/handoff ./rdte/r40/selection 2>&1 | tee evidence/r45-handoff.txt
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go vet ./rdte/r45/handoff ./rdte/r40/selection
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r45-bce-handoff-${{ matrix.go }}
+          path: evidence/
+          retention-days: 7
