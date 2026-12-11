@@ -34,6 +34,7 @@ func R31child(dir,role string)*exec.Cmd{
 }
 func TestR31KernelLockBlocksIndependentProcesses(t *testing.T){
  dir:=t.TempDir()
+ if err:=os.Chmod(dir,0700);err!=nil{t.Fatal(err)}
  worker,err:=OpenExclusiveWorker(dir);if err!=nil{t.Fatal(err)}
  defer worker.Close()
  if _,err:=OpenExclusiveWorker(dir);!errors.Is(err,ErrWorkerBusy){
@@ -59,6 +60,7 @@ func TestR31KernelLockBlocksIndependentProcesses(t *testing.T){
 }
 func TestR31AbruptExitReleasesKernelLockAndFencesUnknown(t *testing.T){
  dir:=t.TempDir()
+ if err:=os.Chmod(dir,0700);err!=nil{t.Fatal(err)}
  owner,err:=OpenExclusiveWorker(dir);if err!=nil{t.Fatal(err)}
  s:=scope("r31-fixture-owner","r31-fixture-target")
  key:=spec(s,"r31-crashed")
