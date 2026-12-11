@@ -1,0 +1,43 @@
+name: R44 exact-head preview CLI + local runtime + task evidence convergence
+on:
+  pull_request:
+    paths:
+      - 'rdte/r25/planner/**'
+      - 'rdte/r40/**'
+      - 'rdte/r41/runtime/**'
+      - 'rdte/r26/task/**'
+      - '.github/workflows/r44-convergence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ['1.23.2','1.27.1']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - name: Run typed planner, CLI, Linux runtime, current-grant and causal receipt on one head
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go build -trimpath -o /tmp/btse-r44-preview ./rdte/r40/cmd
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go build -trimpath -o /tmp/btse-r44-task ./rdte/r38/cmd
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go test -race -count=2 -v ./rdte/r25/planner ./rdte/r40/selection ./rdte/r41/runtime ./rdte/r38/client ./rdte/r26/task ./rdte/r25/trace 2>&1 | tee evidence/r44-fanin.txt
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go vet ./rdte/r25/planner ./rdte/r40/selection ./rdte/r40/cmd ./rdte/r41/runtime ./rdte/r38/client ./rdte/r38/cmd ./rdte/r26/task ./rdte/r25/trace
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r44-fanin-${{ matrix.go }}
+          path: evidence/
+          retention-days: 7
