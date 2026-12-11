@@ -41,6 +41,17 @@ def exact(value, expected):
 def digest(value):
     return type(value) is str and HEX.fullmatch(value) is not None
 
+def typed_json_equal(left, right):
+    """JSON equality that never conflates booleans and integers."""
+    if type(left) is not type(right):
+        return False
+    if type(right) is dict:
+        return (all(type(k) is str for k in left) and left.keys() == right.keys()
+                and all(typed_json_equal(left[k], v) for k, v in right.items()))
+    if type(right) is list:
+        return len(left) == len(right) and all(typed_json_equal(x, y) for x, y in zip(left, right))
+    return left == right
+
 def prepare(transport):
     require(type(transport) is dict and set(transport) == set(TRANSPORT) | {"guest_ref", "manifest_digest"}, "TRANSPORT_SHAPE")
     require(all(exact(transport[k], v) for k, v in TRANSPORT.items()), "TRANSPORT_BINDING")
@@ -104,10 +115,11 @@ def check_normalized_observation(transport, observation):
     remain coordinator/Foundry requirements outside this pure comparison.
     """
     prepared = prepare(transport)
+    require(type(observation) is dict, "OBSERVATION_SHAPE")
     require(observation.get("classification") == "SYNTHETIC_MODEL_NOT_NATIVE", "OBSERVATION_SCOPE")
     require(observation.get("source_sha") == SOURCE and observation.get("target_version") == TARGET
             and observation.get("image_config_id") == IMAGE, "OBSERVED_IDENTITY")
-    require(observation.get("compose") == prepared["compose"], "CONFIG_DRIFT")
+    require(typed_json_equal(observation.get("compose"), prepared["compose"]), "CONFIG_DRIFT")
     require(observation.get("dataset") == DATASET and observation.get("owner") == OWNER
             and exact(observation.get("dataset_uid"), 10001)
             and exact(observation.get("dataset_gid"), 10001)
@@ -119,6 +131,7 @@ def check_normalized_observation(transport, observation):
     phases = observation.get("recovery_phases")
     require(type(phases) is list and len(phases) == 2, "RECOVERY_CARDINALITY")
     for p, expected in zip(phases, ("queued", "cancelled")):
+        require(type(p) is dict, "RECOVERY_PHASE_SHAPE")
         require(p.get("phase") == expected and exact(p.get("abrupt_exit"), 137)
                 and exact(p.get("stale_refusal_exit"), 79), "RECOVERY_REFUSAL")
         require(p.get("stopped_owned_workload") is True
@@ -128,7 +141,7 @@ def check_normalized_observation(transport, observation):
                 and hashes[0] == hashes[1] == hashes[2], "JOURNAL_DRIFT")
     # Model zero residue, NOT a native inventory proof. Missing counts refuse.
     final = observation.get("final_inventory", {})
-    require(set(final) == {"app", "dataset", "socket", "workload", "network"} and
+    require(type(final) is dict and set(final) == {"app", "dataset", "socket", "workload", "network"} and
             all(exact(v, 0) for v in final.values()), "RESIDUE_OR_MISSING_OBSERVATION")
     return {"classification": "SYNTHETIC_OBSERVATION_CONTRACT_MATCH",
             "native_executed": False, "native_apply_authorized": False,
