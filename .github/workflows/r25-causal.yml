@@ -1,0 +1,32 @@
+name: R25 cross-plane causal evidence qualification
+on:
+  pull_request:
+    paths:
+      - 'rdte/r25/trace/**'
+      - '.github/workflows/r25-causal.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  causal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.2'
+          cache: false
+      - name: Validate generated BCE BTSE HLIB resource causal traces
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          GO111MODULE=off go test -race -count=3 -v ./rdte/r25/trace 2>&1 | tee evidence/r25-causal.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r25-causal
+          path: evidence/
+          retention-days: 7
