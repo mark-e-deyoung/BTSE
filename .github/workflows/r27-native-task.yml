@@ -1,0 +1,50 @@
+name: R27 native libtorrent to durable journal composition
+on:
+  pull_request:
+    paths:
+      - 'rdte/r27/journalctl/**'
+      - 'rdte/r27/test_native_task.py'
+      - '.github/workflows/r27-native-task.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    name: native-peer-journal-generated-only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: mark-e-deyoung/bitmagnet-concept-explorer
+          ref: c61c22b3c81bed7ebfe7b78518e087d13575ae52
+          path: bce-source
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.1'
+          cache: false
+      - name: Build exact pinned BCE and disposable journal fixture CLI
+        shell: bash
+        run: |
+          set -e
+          mkdir -p bin evidence
+          test "$(git -C bce-source rev-parse HEAD)" = c61c22b3c81bed7ebfe7b78518e087d13575ae52
+          (cd bce-source; GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOFLAGS=-mod=readonly go build -o ../bin/bce .; GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOFLAGS=-mod=readonly go build -o ../bin/bce-cli ./cmd/bce)
+          GO111MODULE=off go build -o bin/journalctl ./rdte/r27/journalctl
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-libtorrent
+      - name: Run real native generated-only transfer and durable state
+        shell: bash
+        run: |
+          set -o pipefail
+          sudo unshare --net bash -c 'set -e; ip link set lo up; ip -br addr; ip route show; exec /usr/bin/python3 rdte/r27/test_native_task.py' 2>&1 | tee evidence/r27-native-journal.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r27-native-journal
+          path: evidence/
+          retention-days: 7
