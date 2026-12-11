@@ -5,6 +5,9 @@ on:
       - 'rdte/r42/**'
       - '.github/workflows/r42-fixture-oci.yml'
       - 'rdte/r41/runtime/**'
+      - 'rdte/r40/**'
+      - 'rdte/r25/planner/**'
+      - '.github/workflows/r44-convergence.yml'
   workflow_dispatch:
 permissions:
   contents: read
