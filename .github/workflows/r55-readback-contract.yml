@@ -1,0 +1,92 @@
+name: R55 TrueNAS source-backed synthetic readback contracts
+on:
+  pull_request:
+    types: [opened, synchronize]
+    paths:
+      - 'rdte/r55/**'
+      - '.github/workflows/r55-readback-contract.yml'
+permissions:
+  contents: read
+jobs:
+  apps-readback:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r55-native-readback-fidelity-20261211'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: truenas/middleware
+          ref: 8ede398839710e56893d88ce85088139d8fab18e
+          path: middleware-source
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /src/middlewared/middlewared/api/v25_10_0/app.py
+            /src/middlewared/middlewared/plugins/apps/ix_apps/query.py
+            /src/middlewared/middlewared/plugins/apps/ix_apps/lifecycle.py
+            /src/middlewared/middlewared/plugins/apps/crud.py
+      - name: Verify source bindings and compare synthetic Apps observations
+        run: |
+          set -euo pipefail
+          test "$(git -C middleware-source rev-parse HEAD)" = '8ede398839710e56893d88ce85088139d8fab18e'
+          p=src/middlewared/middlewared
+          test "$(git -C middleware-source hash-object "$p/api/v25_10_0/app.py")" = 'b11de63cdae3ba2b41f1e498f39507bf29f8f6ef'
+          test "$(git -C middleware-source hash-object "$p/plugins/apps/ix_apps/query.py")" = '13dab4bd9ed1eb6af152b4d1d5fab7b0866d4119'
+          test "$(git -C middleware-source hash-object "$p/plugins/apps/ix_apps/lifecycle.py")" = '2ed5a9cf1601252f3e6412c44621797cbfc6fc09'
+          test "$(git -C middleware-source hash-object "$p/plugins/apps/crud.py")" = 'c7d01e03509bb8aa95d6650a09f7d6fd052671fc'
+          mkdir -p evidence
+          git rev-parse HEAD > evidence/source.txt
+          git -C middleware-source rev-parse HEAD > evidence/middleware.txt
+          export PYTHONPATH="$PWD/rdte/r54:$PWD/rdte/r55" PYTHONDONTWRITEBYTECODE=1
+          python3 -m unittest -v test_readback.AppTests 2>&1 | tee evidence/tests.txt
+          echo 'SYNTHETIC_API_SHAPE_ONLY; runtime identity/quiescence/cleanup NOT_PROVEN; native NOT_RUN' | tee evidence/scope.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r55-apps-readback
+          path: evidence/
+          retention-days: 7
+  storage-readback:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r55-native-readback-fidelity-20261211'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: truenas/middleware
+          ref: 8ede398839710e56893d88ce85088139d8fab18e
+          path: middleware-source
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /src/middlewared/middlewared/api/v25_10_0/filesystem.py
+            /src/middlewared/middlewared/plugins/filesystem.py
+            /src/middlewared/middlewared/plugins/pool_/dataset.py
+      - name: Verify source bindings and compare synthetic storage observations
+        run: |
+          set -euo pipefail
+          test "$(git -C middleware-source rev-parse HEAD)" = '8ede398839710e56893d88ce85088139d8fab18e'
+          p=src/middlewared/middlewared
+          test "$(git -C middleware-source hash-object "$p/api/v25_10_0/filesystem.py")" = 'c0bad756acafb1505e12ec4a3603f46a5974215c'
+          test "$(git -C middleware-source hash-object "$p/plugins/filesystem.py")" = 'a28911a432c9a04a8321cbaafb6c6516870dc428'
+          test "$(git -C middleware-source hash-object "$p/plugins/pool_/dataset.py")" = '578404773a5ad5a1bfefb0b76398b08adb830643'
+          mkdir -p evidence
+          git rev-parse HEAD > evidence/source.txt
+          git -C middleware-source rev-parse HEAD > evidence/middleware.txt
+          export PYTHONPATH="$PWD/rdte/r54:$PWD/rdte/r55" PYTHONDONTWRITEBYTECODE=1
+          python3 -m unittest -v test_readback.StorageTests 2>&1 | tee evidence/tests.txt
+          echo 'SYNTHETIC_MOUNT_METADATA_ONLY; retained bytes/cleanup NOT_PROVEN; native NOT_RUN' | tee evidence/scope.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r55-storage-readback
+          path: evidence/
+          retention-days: 7
