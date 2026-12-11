@@ -53,7 +53,7 @@ func TestR34RevocationDuringLockedPieceReadLeavesUnknown(t *testing.T){
  if err:=owner.RecoverExclusive();err!=nil{t.Fatal(err)}
  state,err:=owner.Status(spec)
  if err!=nil||state.State!="UNKNOWN"{t.Fatalf("mid-effect outcome not marked UNKNOWN %+v %v",state,err)}
- if _,err:=engine.Acquire(context.Background(),spec,p,&measuredReader{data:raw});!errors.Is(err,ErrAuthority){
+ if _,_,err:=engine.Acquire(context.Background(),spec,p,&measuredReader{data:raw});!errors.Is(err,ErrAuthority){
   t.Fatal("auto retried revoked task",err)
  }
  t.Log("R34_MID_EFFECT fresh_provider_denial=true zero_returned_bytes=true locked_UNKNOWN=true automatic_replay=0")
