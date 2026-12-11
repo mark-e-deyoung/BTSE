@@ -1,0 +1,34 @@
+name: R26 signed cross-plane evidence research
+on:
+  pull_request:
+    paths:
+      - 'rdte/r25/trace/witness*.go'
+      - '.github/workflows/r26-signed-witness.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  signed:
+    name: signed-generated-causal-traces
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.2'
+          cache: false
+      - name: Run generated Ed25519 witness chain and semantic tamper tests
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          GO111MODULE=off go test -race -count=3 -v ./rdte/r25/trace 2>&1 | tee evidence/r26-signed-witness.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r26-signed-witness
+          path: evidence/
+          retention-days: 7
