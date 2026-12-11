@@ -17,12 +17,16 @@ func boundedID(x string)bool{
  for _,r:=range x {if r<=32 || r==127{return false}}
  return true
 }
-func(t *PieceTask)EffectFromVerified(ctx context.Context,spec Spec,receipt PieceReceipt,traceID,parentID,eventID string)(trace.Event,error){
+func(t *PieceTask)EffectFromVerified(ctx context.Context,spec Spec,p PiecePlan,receipt PieceReceipt,traceID,parentID,eventID string)(trace.Event,error){
  if t==nil||t.Store==nil||t.Admit==nil||!validSpec(spec)||
+  spec.Scope!=p.Scope||spec.PlanHash!=expectedSHA(p)||
   !boundedID(traceID)||!boundedID(parentID)||!boundedID(eventID)||
   traceID==eventID||eventID==parentID {
   return trace.Event{},ErrUnwitnessedEffect
  }
+ pieces,_,_,closure,err:=planPieces(p)
+ if err!=nil||len(pieces)!=len(receipt.SelectedPieces)||closure!=receipt.VerifiedPieceBytes{return trace.Event{},ErrUnwitnessedEffect}
+ for i,piece:=range pieces{if receipt.SelectedPieces[i]!=piece.index{return trace.Event{},ErrUnwitnessedEffect}}
  r,err:=t.Store.Status(spec)
  if err!=nil{return trace.Event{},err}
  if err=t.Admit.Check(ctx,spec);err!=nil{return trace.Event{},ErrAuthority}
@@ -30,8 +34,8 @@ func(t *PieceTask)EffectFromVerified(ctx context.Context,spec Spec,receipt Piece
   len(r.Digest)!=64||!validHex(r.Digest)||r.ChargedBytes<=0||
   r.ChargedBytes>spec.HardBytes||receipt.RequestID!=spec.RequestID||
   receipt.Target!=spec.Scope.Target||receipt.Manifest!=spec.Scope.Manifest||
-  receipt.Epoch!=spec.Scope.Epoch||receipt.FileIndex<0||receipt.Offset<0||
-  receipt.Length<=0||receipt.Length>4096||
+  receipt.Epoch!=spec.Scope.Epoch||receipt.FileIndex!=p.FileIndex||receipt.Offset!=p.Offset||
+  receipt.Length!=p.Length||
   receipt.VerifiedPieceBytes!=r.ChargedBytes||
   !receipt.VerifiedRangeOnly||receipt.CompleteTorrent||
   !strings.EqualFold(receipt.FileSHA256,r.Digest)||
