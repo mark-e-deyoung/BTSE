@@ -1,0 +1,39 @@
+name: R47 canonical v1 metainfo verification and read-only handoff
+on:
+  pull_request:
+    paths:
+      - 'rdte/r47/metainfo/**'
+      - 'rdte/r45/handoff/**'
+      - '.github/workflows/r47-v1-metainfo.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  parse:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ['1.23.2','1.27.1']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - name: Run independent canonical info bencode parse and BCE cost handoff
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go test -p 1 -race -count=3 -v ./rdte/r47/metainfo ./rdte/r45/handoff ./rdte/r40/selection 2>&1 | tee evidence/r47-v1.txt
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go vet ./rdte/r47/metainfo ./rdte/r45/handoff ./rdte/r40/selection
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r47-metainfo-${{ matrix.go }}
+          path: evidence/
+          retention-days: 7

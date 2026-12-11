@@ -21,6 +21,7 @@ import (
  "strings"
  task "../../r26/task"
  selection "../../r40/selection"
+ metainfo "../../r47/metainfo"
 )
 var ErrRefused=errors.New("R45 untrusted shortlist or missing pinned metadata")
 const maxJSON=64<<10
@@ -108,6 +109,10 @@ func Preview(ctx context.Context,q Request,resolver Resolver)(Result,error){
    proof.Plan.Scope.Grant==""||proof.Plan.Scope.Epoch==0{
    return Result{},ErrRefused
   }
+  // Source hash binding alone does not prove file/piece geometry.
+  // Independently decode canonical BEP3 v1 info bytes and require exact
+  // sizes, piece length and every piece SHA1 to match resolver's proposal.
+  if err:=metainfo.VerifyPlan(proof.InfoRaw,proof.Plan);err!=nil{return Result{},ErrRefused}
   hashes=append(hashes,id)
   candidates=append(candidates,selection.Candidate{ID:id,Utility:1,Plan:proof.Plan})
  }
@@ -118,8 +123,8 @@ func Preview(ctx context.Context,q Request,resolver Resolver)(Result,error){
   preview.ImplicitAcquisition||preview.PayloadBytesRequested!=0{return Result{},ErrRefused}
  return Result{
   Schema:"btse-bce-pinned-cost-handoff-v0",Preview:preview,HashPinnedTargets:hashes,
-  Binding:"BCE_CACHED_INFOHASH_MATCHED_RESOLVER_INFO_RAW_SHA1_AND_MANIFEST_SHA256",
-  LayoutTrust:"PIECE_LAYOUT_RESOLVER_SUPPLIED_NOT_INDEPENDENTLY_PARSED",
+  Binding:"BCE_INFOHASH_PINNED_TO_CANONICAL_V1_INFO_AND_SHA256_MANIFEST",
+  LayoutTrust:"CANONICAL_BENCODE_V1_LAYOUT_INDEPENDENTLY_PARSED_AND_EXACT_MATCH",
   ReviewRequired:true,
  },nil
 }
