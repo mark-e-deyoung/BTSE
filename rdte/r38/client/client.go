@@ -60,6 +60,12 @@ func decode(input io.Reader)(Request,error){
 // is a valid transport exchange with a non-200 status, not an acquisition permit.
 func Execute(ctx context.Context,server string,in io.Reader,out io.Writer)(int,error){
  base,err:=ServerRoute(server);if err!=nil{return 0,ErrRefused}
+ httpClient:=http.Client{Timeout:4*time.Second,CheckRedirect:func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}}
+ return execute(ctx,base,httpClient,in,out)
+}
+// All supported local transports share the exact same request/response
+// authorization, bounded decoding, redirect refusal and output redaction.
+func execute(ctx context.Context,base string,httpClient http.Client,in io.Reader,out io.Writer)(int,error){
  req,err:=decode(in);if err!=nil{return 0,ErrRefused}
  route:=base+"/v1/tasks/"+req.Operation
  httpReq,err:=http.NewRequestWithContext(ctx,http.MethodPost,route,bytes.NewReader(req.Body))
@@ -68,8 +74,7 @@ func Execute(ctx context.Context,server string,in io.Reader,out io.Writer)(int,e
  httpReq.Header.Set("X-BTSE-Intent","task-v1")
  httpReq.Header.Set("Content-Type","application/json")
  httpReq.Header.Set("Accept","application/json")
- client:=http.Client{Timeout:4*time.Second,CheckRedirect:func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}}
- response,err:=client.Do(httpReq)
+ response,err:=httpClient.Do(httpReq)
  if err!=nil{return 0,ErrRefused}
  defer response.Body.Close()
  if response.StatusCode>=300&&response.StatusCode<400{return response.StatusCode,ErrRefused}

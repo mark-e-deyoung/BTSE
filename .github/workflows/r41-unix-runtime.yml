@@ -1,0 +1,54 @@
+name: R41 owner-only Unix BTSE task runtime
+on:
+  pull_request:
+    paths:
+      - 'rdte/r41/runtime/**'
+      - 'rdte/r38/client/client.go'
+      - 'rdte/r38/client/unix*.go'
+      - 'rdte/r38/cmd/main.go'
+      - '.github/workflows/r41-unix-runtime.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.2'
+          cache: false
+      - name: Run actual private Unix socket, CLI process, identity-denial and crash tests
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go test -race -count=2 -v ./rdte/r41/runtime ./rdte/r38/client ./rdte/r26/task 2>&1 | tee evidence/r41-unix.txt
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go vet ./rdte/r41/runtime ./rdte/r38/client ./rdte/r38/cmd
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r41-unix-runtime
+          path: evidence/
+          retention-days: 7
+  nonlinux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.2'
+          cache: false
+      - name: Crosscompile explicit unsupported Windows runtime without fallback
+        shell: bash
+        run: |
+          GOOS=windows GOARCH=amd64 GO111MODULE=off GOPROXY=off GOSUMDB=off go test -c -o /tmp/btse-r41-windows.test.exe ./rdte/r41/runtime
+          GOOS=windows GOARCH=amd64 GO111MODULE=off GOPROXY=off GOSUMDB=off go build -o /tmp/btse-r41-client.exe ./rdte/r38/cmd
+          test -s /tmp/btse-r41-client.exe
