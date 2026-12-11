@@ -1,0 +1,41 @@
+name: R39 native task and three-audience control-plane convergence
+on:
+  pull_request:
+    paths:
+      - 'rdte/r25/trace/**'
+      - 'rdte/r26/task/**'
+      - 'rdte/r38/**'
+      - '.github/workflows/r39-convergence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  converge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ['1.23.2','1.27.1']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - name: Build actual standalone task client and qualify shared-source runtime
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go build -o /tmp/btse-r39-task ./rdte/r38/cmd
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go test -race -count=2 -v ./rdte/r25/trace ./rdte/r38/client ./rdte/r26/task 2>&1 | tee evidence/r39-convergence.txt
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go vet ./rdte/r25/trace ./rdte/r38/client ./rdte/r38/cmd ./rdte/r26/task
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r39-converged-${{ matrix.go }}
+          path: evidence/
+          retention-days: 7
