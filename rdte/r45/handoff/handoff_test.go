@@ -1,5 +1,7 @@
 package handoff
 import(
+ "bytes"
+ "sort"
  "context"
  "crypto/sha1"
  "crypto/sha256"
@@ -24,13 +26,44 @@ func(g *generatedResolver)ResolvePinned(_ context.Context,id string)(Pinned,erro
  if !ok{return Pinned{},errors.New("fixture target absent")}
  return p,nil
 }
+// Canonical real BEP3 v1 info dict; no user or provider metadata.
+func bencodeFixture(v any)[]byte{
+ var buf bytes.Buffer
+ var encode func(any)
+ encode=func(x any){
+  switch n:=x.(type){
+  case int64:fmt.Fprintf(&buf,"i%de",n)
+  case []byte:fmt.Fprintf(&buf,"%d:",len(n));buf.Write(n)
+  case string:encode([]byte(n))
+  case []any:
+   buf.WriteByte('l');for _,item:=range n{encode(item)};buf.WriteByte('e')
+  case map[string]any:
+   buf.WriteByte('d');keys:=make([]string,0,len(n))
+   for k:=range n{keys=append(keys,k)}
+   sort.Strings(keys)
+   for _,k:=range keys{encode(k);encode(n[k])}
+   buf.WriteByte('e')
+  default:panic("unrecognized generated-fixture node")
+  }
+ }
+ encode(v);return buf.Bytes()
+}
 func rawFixture(name string)(string,Pinned){
- info:=[]byte("d4:name"+fmt.Sprintf("%d:%s",len(name),name)+"e")
- h:=sha1.Sum(info);id:=hex.EncodeToString(h[:])
- digest:=sha256.Sum256(info)
  data:=make([]byte,4096+99)
  for i:=range data{data[i]=byte(i%251)}
  a:=sha1.Sum(data[:4096]);b:=sha1.Sum(data[4096:])
+ rawPieces:=append(append([]byte{},a[:]...),b[:]...)
+ info:=bencodeFixture(map[string]any{
+  "files":[]any{
+   map[string]any{"length":int64(4096),"path":[]any{"primary.bin"}},
+   map[string]any{"length":int64(99),"path":[]any{"description.nfo"}},
+  },
+  "name":name,
+  "piece length":int64(4096),
+  "pieces":rawPieces,
+ })
+ h:=sha1.Sum(info);id:=hex.EncodeToString(h[:])
+ digest:=sha256.Sum256(info)
  plan:=task.PiecePlan{Scope:task.Scope{
   Subject:"generated-bce-operator",Target:id,Manifest:"sha256:"+hex.EncodeToString(digest[:]),
   Access:"descriptor",Grant:"generated-grant-01",Epoch:7,
@@ -66,7 +99,7 @@ func TestR45BCEReadOnlyShortlistToHashPinnedCostReview(t *testing.T){
   len(result.Preview.Targets)!=2||
   !result.ReviewRequired||
   result.Preview.MetadataTrust!="CALLER_SUPPLIED_MANIFEST_UNVERIFIED"||
-  result.LayoutTrust!="PIECE_LAYOUT_RESOLVER_SUPPLIED_NOT_INDEPENDENTLY_PARSED"||
+  result.LayoutTrust!="CANONICAL_BENCODE_V1_LAYOUT_INDEPENDENTLY_PARSED_AND_EXACT_MATCH"||
   result.Preview.Authorization!="NONE_ADVISORY_ONLY"||
   result.Preview.PayloadBytesRequested!=0||result.Preview.ImplicitAcquisition{
   t.Fatalf("untrusted shortlist or cost promotion %+v",result)
@@ -83,7 +116,7 @@ func TestR45BCEReadOnlyShortlistToHashPinnedCostReview(t *testing.T){
  }
  again,err:=Preview(context.Background(),q,&generatedResolver{items:resolver.items})
  if err!=nil||!reflect.DeepEqual(partial,again){t.Fatal("unreviewed non-determinism")}
- t.Log("R45_BCE_BRIDGE two_hash_pinned_targets=true total_piece_cost=198 one_target_budget=99 metadata_layout_unverified=true authority=none")
+ t.Log("R45_BCE_BRIDGE two_hash_pinned_targets=true total_piece_cost=198 one_target_budget=99 canonical_v1_layout_parsed=true authority=none")
 }
 func TestR45RejectForgedBCEAuthorityAndMetadata(t *testing.T){
  makeCase:=func(fn func(*Shortlist,*generatedResolver))bool{
@@ -123,6 +156,15 @@ func TestR45RejectForgedBCEAuthorityAndMetadata(t *testing.T){
   },
   "wrong-access":func(_ *Shortlist,g *generatedResolver){
    for k,v:=range g.items{v.Plan.Scope.Access="sample";g.items[k]=v;break}
+  },
+  "spoof-file-length":func(_ *Shortlist,g *generatedResolver){
+   for k,v:=range g.items{v.Plan.FileSizes[0]++;g.items[k]=v;break}
+  },
+  "spoof-piece-sha1":func(_ *Shortlist,g *generatedResolver){
+   for k,v:=range g.items{v.Plan.PieceSHA1[0]=strings.Repeat("0",40);g.items[k]=v;break}
+  },
+  "spoof-piece-length":func(_ *Shortlist,g *generatedResolver){
+   for k,v:=range g.items{v.Plan.PieceLength=8192;g.items[k]=v;break}
   },
  }
  for name,change:=range cases{
