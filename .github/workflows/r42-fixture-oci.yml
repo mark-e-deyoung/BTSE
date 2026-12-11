@@ -10,6 +10,8 @@ on:
       - '.github/workflows/r44-convergence.yml'
       - 'rdte/r45/handoff/**'
       - '.github/workflows/r46-bce-convergence.yml'
+      - 'rdte/r48/**'
+      - '.github/workflows/r49-metainfo-fanin.yml'
   workflow_dispatch:
 permissions:
   contents: read

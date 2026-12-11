@@ -1,0 +1,49 @@
+name: R48 native libtorrent metainfo vs Go canonical v1 geometry
+on:
+  pull_request:
+    paths:
+      - 'rdte/r48/**'
+      - 'rdte/r47/metainfo/bencode.go'
+      - '.github/workflows/r48-libtorrent-oracle.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: mark-e-deyoung/bitmagnet-concept-explorer
+          ref: c61c22b3c81bed7ebfe7b78518e087d13575ae52
+          path: bce-source
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.1'
+          cache: false
+      - name: Pin native BCE and build one-source Go parser oracle
+        shell: bash
+        run: |
+          set -e
+          mkdir -p bin evidence
+          test "$(git -C bce-source rev-parse HEAD)" = c61c22b3c81bed7ebfe7b78518e087d13575ae52
+          (cd bce-source; GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOFLAGS=-mod=readonly go build -o ../bin/bce .; GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOFLAGS=-mod=readonly go build -o ../bin/bce-cli ./cmd/bce)
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go build -o /tmp/btse-r48-v1-check ./rdte/r48/cmd
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-libtorrent
+      - name: Actual generated libtorrent metadata and Go verifier in loopback-only netns
+        shell: bash
+        run: |
+          set -o pipefail
+          sudo unshare --net bash -c 'set -e; ip link set lo up; ip -br addr; ip route show; exec /usr/bin/python3 rdte/r48/test_native_info_oracle.py' 2>&1 | tee evidence/r48-native-oracle.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r48-native-v1-oracle
+          path: evidence/
+          retention-days: 7
