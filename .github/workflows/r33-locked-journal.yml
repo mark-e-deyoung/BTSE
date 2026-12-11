@@ -1,0 +1,51 @@
+name: R33 exclusive-worker to shared HTTP and verified-piece journal
+on:
+  pull_request:
+    paths:
+      - 'rdte/r26/task/journal_contract.go'
+      - 'rdte/r26/task/journal_contract_test.go'
+      - 'rdte/r26/task/piece_engine.go'
+      - '.github/workflows/r33-locked-journal.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.2'
+          cache: false
+      - name: Run same owned journal through HTTP and Go piece engine
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go test -race -count=3 -v ./rdte/r26/task 2>&1 | tee evidence/r33-journal.txt
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go vet ./rdte/r26/task
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r33-owned-journal
+          path: evidence/
+          retention-days: 7
+  windows-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.2'
+          cache: false
+      - name: Verify Windows unsupported-OS contract still cross-compiles
+        run: |
+          GOOS=windows GOARCH=amd64 GO111MODULE=off GOPROXY=off GOSUMDB=off go test -c -o /tmp/btse-r33-windows.test.exe ./rdte/r26/task
+          test -s /tmp/btse-r33-windows.test.exe

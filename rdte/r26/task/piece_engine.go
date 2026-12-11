@@ -42,7 +42,7 @@ type PieceReceipt struct {
 }
 type Admission interface { Check(context.Context,Spec)error }
 type PieceTask struct {
- Store *Store
+ Store TaskJournal
  Admit Admission
 }
 type pieceCell struct { index int; size int64 }
