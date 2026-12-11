@@ -17,7 +17,7 @@ func apiFixture(t *testing.T)(*TaskAPI,PiecePlan,Spec,*measuredReader){
  t.Helper();p,raw,_:=fixturePlan();st,err:=Open(t.TempDir())
  if err!=nil{t.Fatal(err)}
  api:=&TaskAPI{Engine:&PieceTask{Store:st,Admit:&fixtureAdmission{expected:p.Scope}},
- Auth:fixtureIdentity{expected:Caller{Subject:p.Scope.Subject,Grant:p.Scope.Grant,Epoch:p.Scope.Epoch}}}
+ Auth:fixtureIdentity{expected:Caller{Subject:p.Scope.Subject,Target:p.Scope.Target,Manifest:p.Scope.Manifest,Access:p.Scope.Access,Grant:p.Scope.Grant,Epoch:p.Scope.Epoch}}}
  return api,p,specForPiece(p,16384,"r29-generated"),&measuredReader{data:raw}
 }
 func postAPI(handler http.Handler,route string,payload any,token string,mutate func(*http.Request)) *httptest.ResponseRecorder {
@@ -78,6 +78,17 @@ func TestR29IdentityAndBrowserOriginFailsClosed(t *testing.T){
  forged:=spec;forged.Scope.Subject="another-subject"
  out:=postAPI(h,"/v1/tasks/prepare",taskEnvelope{Spec:forged,Plan:p},good,nil)
  if out.Code!=403{t.Fatalf("scope-spoof status=%d",out.Code)}
+ for _,field:=range []string{"target","manifest","access","grant"}{
+  changed:=spec
+  switch field{
+   case "target":changed.Scope.Target="other-target"
+   case "manifest":changed.Scope.Manifest="sha256:other-manifest"
+   case "access":changed.Scope.Access="sample"
+   case "grant":changed.Scope.Grant="forged-grant"
+  }
+  response:=postAPI(h,"/v1/tasks/status",taskStatus{Spec:changed},good,nil)
+  if response.Code!=403{t.Fatalf("cross-scope authorization accepted %s: %d",field,response.Code)}
+ }
  stale:=spec;stale.Scope.Epoch++
  out=postAPI(h,"/v1/tasks/status",taskStatus{Spec:stale},good,nil)
  if out.Code!=403{t.Fatalf("stale epoch accepted=%d",out.Code)}
