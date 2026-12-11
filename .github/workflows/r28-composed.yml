@@ -1,0 +1,65 @@
+name: R28 native peer and Go verified durable-task convergence
+on:
+  pull_request:
+    paths:
+      - 'rdte/r26/task/**'
+      - 'rdte/r27/journalctl/**'
+      - 'rdte/r27/test_native_task.py'
+      - '.github/workflows/r28-composed.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualify:
+    name: r28-${{ matrix.arm }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [Go, Native]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: matrix.arm == 'Native'
+        with:
+          repository: mark-e-deyoung/bitmagnet-concept-explorer
+          ref: c61c22b3c81bed7ebfe7b78518e087d13575ae52
+          path: bce-source
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.1'
+          cache: false
+      - name: Run existing durable journal and verified piece regression
+        if: matrix.arm == 'Go'
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go test -race -count=3 -v ./rdte/r26/task 2>&1 | tee evidence/r28-go.txt
+      - name: Build exact BCE + journal fixture and install native libtorrent
+        if: matrix.arm == 'Native'
+        shell: bash
+        run: |
+          set -e
+          mkdir -p bin evidence
+          test "$(git -C bce-source rev-parse HEAD)" = c61c22b3c81bed7ebfe7b78518e087d13575ae52
+          (cd bce-source; GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOFLAGS=-mod=readonly go build -o ../bin/bce .; GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOFLAGS=-mod=readonly go build -o ../bin/bce-cli ./cmd/bce)
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go build -o bin/journalctl ./rdte/r27/journalctl
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-libtorrent
+      - name: Run verified native peer to exact Go resource fence and durable task
+        if: matrix.arm == 'Native'
+        shell: bash
+        run: |
+          set -o pipefail
+          sudo unshare --net bash -c 'set -e; ip link set lo up; ip -br addr; ip route show; exec /usr/bin/python3 rdte/r27/test_native_task.py' 2>&1 | tee evidence/r28-native.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r28-${{ matrix.arm }}
+          path: evidence/
+          retention-days: 7
