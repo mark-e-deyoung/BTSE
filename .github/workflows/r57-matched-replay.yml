@@ -1,0 +1,79 @@
+name: R57 matched original and closed Docker fixture replay
+on:
+  pull_request:
+    types: [opened, synchronize]
+    paths:
+      - 'rdte/r57/**'
+      - '.github/workflows/r57-matched-replay.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r57-matched-transport-replay-20261211'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        format: [original, closed-docker]
+    env:
+      PYTHONPATH: ${{ github.workspace }}/rdte/r52:${{ github.workspace }}/rdte/r56:${{ github.workspace }}/rdte/r57
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 13f4591386148c39e1df92b728f45ff696c4371e
+          path: r51-source
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.2'
+          cache: false
+      - name: Bind exact original and retained closed transport bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORMAT: ${{ matrix.format }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          git rev-parse HEAD > evidence/verifier-source.txt
+          gh api repos/mark-e-deyoung/BTSE/actions/artifacts/16503231250/zip > "$RUNNER_TEMP/r51.zip"
+          gh api repos/mark-e-deyoung/BTSE/actions/artifacts/16513025776/zip > "$RUNNER_TEMP/r56.zip"
+          unset GH_TOKEN
+          python3 rdte/r57/prepare_replay.py "$RUNNER_TEMP/r51.zip" "$RUNNER_TEMP/r56.zip" --format "$FORMAT" --archive "$RUNNER_TEMP/r57-image.tar" --receipt evidence/binding.json
+          python3 rdte/r57/witness.py preflight --marker "$RUNNER_TEMP/r57-owned.txt"
+          docker load -i "$RUNNER_TEMP/r57-image.tar"
+          test "$(docker image inspect --format '{{.Id}}' btse-r50:fixture)" = 'sha256:498074d85c9f050b0551fcc221ccd75f9e5c15855510640ffd2e1bc65ba0973c'
+          test "$(docker image inspect --format '{{.Architecture}}' btse-r50:fixture)" = 'amd64'
+          test "$(docker image inspect --format '{{.Config.User}}' btse-r50:fixture)" = '10001:10001'
+          test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' btse-r50:fixture)" = '13f4591386148c39e1df92b728f45ff696c4371e'
+          echo 'R57 matched archived image ID; server not rebuilt' | tee evidence/import.txt
+      - name: Build pinned generated-only request and CLI fixtures
+        run: |
+          set -euo pipefail
+          cd r51-source
+          test "$(git rev-parse HEAD)" = '13f4591386148c39e1df92b728f45ff696c4371e'
+          export GO111MODULE=off GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local CGO_ENABLED=0
+          go build -trimpath -o /tmp/btse-r50-cli ./rdte/r38/cmd
+          go build -trimpath -tags btse_generated_fixture -o /tmp/btse-r50-request ./rdte/r42/fixture-request
+          sha256sum /tmp/btse-r50-cli /tmp/btse-r50-request > ../evidence/observer-tools.txt
+      - name: Replay identical networkless owned fixture lifecycle
+        run: |
+          set -euo pipefail
+          bash rdte/r57/replay.sh
+      - name: Independently verify owned fixture retirement
+        if: always() && !cancelled()
+        run: |
+          set -euo pipefail
+          python3 rdte/r57/witness.py retire --marker "$RUNNER_TEMP/r57-owned.txt" --state "$RUNNER_TEMP/r57-state-path.txt" --out evidence/retirement.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r57-replay-${{ matrix.format }}
+          path: evidence/
+          retention-days: 7
