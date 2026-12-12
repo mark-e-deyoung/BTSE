@@ -71,15 +71,19 @@ def collect_child(proc, journal, tr, context, observer, mode, spec, go):
     progress = [r for r in rows if r["event"]=="progress"]
     terminals = [r for r in rows if r["event"]=="terminal"]
     require(observed_recent_worker and pulses and progress, "CHILD_OBSERVATION_MISSING")
+    waiting_pulses=[r for r in pulses if r["phase"]=="waiting" and
+                    r["last_progress_age_ns"] is None]
+    require(len(waiting_pulses)>=2,"CHILD_WAITING_CADENCE_MISSING")
     if mode=="complete":
-        require(code==0 and len(terminals)==1 and terminals[0]["outcome"]=="completed"
-                and len(pulses)>=2, "CHILD_COMPLETION_OR_CADENCE")
+        require(code==0 and len(terminals)==1 and terminals[0]["outcome"]=="completed",
+                "CHILD_COMPLETION_REFUSED")
     else:
         require(intervention and kill_pieces in (1,2) and
                 code==(-9 if mode=="crash" else -15) and not terminals,
                 "CHILD_RETIREMENT_OR_PARTIAL_MISSING")
     return {"child_exit":code,"partial_pieces":kill_pieces,"worker_pulses":len(pulses),
-            "worker_progress_events":len(progress),"observed_recent_worker":observed_recent_worker,
+            "worker_progress_events":len(progress),"waiting_pulses_without_progress":len(waiting_pulses),
+            "observed_recent_worker":observed_recent_worker,
             "worker_terminal_reported":bool(terminals),
             "first_worker_pulse_precedes_progress":pulses[0]["sequence"]<progress[0]["sequence"]}
 

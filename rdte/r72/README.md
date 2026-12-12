@@ -26,3 +26,10 @@ durable multi-task enrollment, actual HLIB/provider/native authority,
 remote API/MCP/WebUI and long-running soak remain separately unqualified.
 Source-safe fixtures only; no external routes, providers or real content.
 No production release or main merge.
+First qualification run 49019209234: guard/regression PASS; real lane
+failed CHILD_COMPLETION_OR_CADENCE. The entire first wave completed in
+less than one second, so rate limiting did not establish a periodic pulse
+window. Corrected by explicitly marking a controlled pre-peer waiting
+phase in the actual child, requiring multiple worker-owned pulses with
+no progress digest before any transfer. No artificial progress or
+claim of measured network stall. Preserve original journals on failure.

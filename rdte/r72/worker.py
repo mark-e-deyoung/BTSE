@@ -2,6 +2,7 @@
 import argparse
 from pathlib import Path
 import sys
+import time
 from rdte.r67.functional_trace import digest, identities, upstream
 from rdte.r72.common import ATTEMPT, MODES, gate, policy
 
@@ -20,7 +21,14 @@ def main():
     emitter = ev.Emitter(ctx, policy(a.heartbeat, a.log_level),
                          lambda line: (sys.stdout.write(line), sys.stdout.flush()))
     emitter.event("started", "runtime_realization")
-    emitter.heartbeat("runtime_realization")
+    # Explicit bounded fixture hold BEFORE actual peer activity, not fabricated progress.
+    emitter.event("waiting","waiting",outcome="waiting")
+    emitter.heartbeat("waiting")
+    until=time.monotonic()+2*a.heartbeat+0.15
+    while time.monotonic()<until:
+        time.sleep(0.05)
+        emitter.heartbeat("waiting")
+    emitter.event("phase_enter","runtime_realization")
     try:
         from rdte.r65.test_full_transfer import fixture_files, manifest, run_loopback
         files = fixture_files()

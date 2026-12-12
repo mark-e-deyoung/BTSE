@@ -17,7 +17,16 @@ class BatchTests(unittest.TestCase):
         source=os.environ["BTSE_R72_SOURCE"]
         with tempfile.TemporaryDirectory(prefix="btse-r72-owned-") as tmp:
             root=Path(tmp)
-            report=run_batch(root,foundry,control,source)
+            out=Path(os.environ["BTSE_R72_EVIDENCE_DIR"])
+            try:
+                report=run_batch(root,foundry,control,source)
+            finally:
+                # Preserve bounded original logs even on failure, before temporary root cleanup.
+                for own in root.iterdir():
+                    for file in ("foundry.jsonl","anchor.json"):
+                        item=own/file
+                        if item.is_file() and item.stat().st_size<=1024*1024:
+                            (out/(own.name+"-"+file)).write_bytes(item.read_bytes())
             self.assertEqual(report["classification"],SCOPE)
             rows={r["task"]:r for r in report["tasks"]}
             self.assertEqual({k:r["state"] for k,r in rows.items()},
@@ -26,7 +35,8 @@ class BatchTests(unittest.TestCase):
             self.assertEqual(len({r["work_id"] for r in rows.values()}),4)
             self.assertEqual(len({r["attempt_id"] for r in rows.values()}),4)
             self.assertTrue(all(r["child_retired"] and r["observed_recent_worker"] and
-                r["first_worker_pulse_precedes_progress"] and r["duplicate_claim_refused"] and
+                r["first_worker_pulse_precedes_progress"] and r["waiting_pulses_without_progress"]>=2 and
+                r["duplicate_claim_refused"] and
                 r["terminal_reclaim_refused"] and r["idempotent_prepare"] and
                 r["history"]=="HISTORICAL_ONLY" and r["historical_worker_freshness"]!="RECENT"
                 for r in rows.values()))
@@ -60,12 +70,7 @@ class BatchTests(unittest.TestCase):
             report["fresh_process_status_replay"]=4
             report["duplicate_batch_refused"]=True
             report["duplicate_task_refused"]=True
-            out=Path(os.environ["BTSE_R72_EVIDENCE_DIR"])
             (out/"batch.json").write_text(json.dumps(report,indent=2,sort_keys=True)+"\n")
-            for name in rows:
-                own=root/name
-                for file in ("foundry.jsonl","anchor.json"):
-                    (out/(name+"-"+file)).write_bytes((own/file).read_bytes())
 
 class GuardTests(unittest.TestCase):
     def test_adjustable_heartbeat_and_log_bounds(self):
