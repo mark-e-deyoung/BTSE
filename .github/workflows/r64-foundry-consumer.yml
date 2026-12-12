@@ -44,7 +44,7 @@ jobs:
           p=report['foundry_projection']
           assert report['classification']=='HOSTED_SHARED_FOUNDRY_TRACE_NOT_NATIVE'
           assert not any(report[k] for k in ('native_admission','native_verified','operator_effect_authorized'))
-          assert [x['component'] for x in p['streams']]==['control','executor','runtime','reconciler']
+          assert [x['component'] for x in p['streams']]==['admission','executor','runtime','reconciler']
           assert all(x['continuity']=='CONTIGUOUS' for x in p['streams'])
           assert all(x['execution_outcome']=='completed' for x in p['streams'])
           assert p['origin_attested'] is False and p['admission_inferred'] is False
