@@ -20,14 +20,14 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: SemperSupra/truenas-app-foundry
-          ref: 626a4e67a17bced25f5351522330eb49247e1c0f
+          ref: e9bdcb8daa5317aa582361f07d15c219c0bb15b5
           path: foundry-upstream
           persist-credentials: false
       - name: Pinned canonical producer/receiver + actual Go and loopback RPC
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C foundry-upstream rev-parse HEAD)" = 626a4e67a17bced25f5351522330eb49247e1c0f
+          test "$(git -C foundry-upstream rev-parse HEAD)" = e9bdcb8daa5317aa582361f07d15c219c0bb15b5
           mkdir -p evidence/journey
           git rev-parse HEAD > evidence/journey/source.txt
           git -C foundry-upstream rev-parse HEAD > evidence/journey/foundry-source.txt
@@ -73,14 +73,14 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: SemperSupra/truenas-app-foundry
-          ref: 626a4e67a17bced25f5351522330eb49247e1c0f
+          ref: e9bdcb8daa5317aa582361f07d15c219c0bb15b5
           path: foundry-upstream
           persist-credentials: false
       - name: Independent stale/duplicate/reorder/loss/role/authority controls
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C foundry-upstream rev-parse HEAD)" = 626a4e67a17bced25f5351522330eb49247e1c0f
+          test "$(git -C foundry-upstream rev-parse HEAD)" = e9bdcb8daa5317aa582361f07d15c219c0bb15b5
           mkdir -p evidence/negatives
           git rev-parse HEAD > evidence/negatives/source.txt
           git -C foundry-upstream rev-parse HEAD > evidence/negatives/foundry-source.txt
