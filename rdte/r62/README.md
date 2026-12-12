@@ -6,10 +6,10 @@ This increment removes Agent Dispatch from the *public screening* critical path 
 running two independent, free-tier standard GitHub Actions jobs:
 
 1. `ingress/`: an actual Go executable that copies **only exact SHA-256-pinned
-   local synthetic bytes** to a pre-existing, owned absolute workspace. It
+   local synthetic bytes and binds a synthetic manifest SHA-256 to the receipt** to a pre-existing, owned absolute workspace. It
    produces attempt-scoped content and a structured receipt; independent readback,
-   concurrent replay and corruption refusal are tested. It never unpacks/loads
-   archives, launches a guest or acquires external data. All receipts explicitly
+   concurrent replay and corruption refusal are tested. Verify-only is non-mutating and fails on missing state; symlinked workspace ancestors
+   are refused. It never unpacks/loads archives, launches a guest or acquires external data. All receipts explicitly
    say `HOSTED_FIXTURE_ONLY`, `native_executed=false`, and `apply_authorized=false`.
 2. `provider_witness.py`: a read-only observation-oracle executable. Its
    stdlib loopback JSON-RPC endpoint is a **test double**, not TrueNAS
