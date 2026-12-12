@@ -110,7 +110,8 @@ jobs:
           p=pathlib.Path('evidence/crash/crash-recovery.json')
           d=json.loads(p.read_text())
           assert d['classification']=='HOSTED_REAL_WIRE_KILL_UNKNOWN_NO_RETRY'
-          assert d['pieces_witnessed_before_kill'] > 0
+          assert 0 < d['pieces_witnessed_before_kill'] < d['total_pieces']
+          assert d['partial_torrent_at_kill'] is True
           assert d['child_sigkill'] and d['journal_after_recover']=='UNKNOWN'
           assert not d['automatic_requeue'] and not d['verified_staging']
           assert not d['native_truenas_executed'] and not d['hlib_grant_proven'] and not d['production_ready']
