@@ -135,7 +135,7 @@ class ReceiverNegativeTests(unittest.TestCase):
         em.event("terminal", "qualification", outcome="failed", code="unexpected_error")
         kinds = [json.loads(row)["event"] for row in raw]
         self.assertEqual(kinds, ["started", "phase_enter", "progress", "evidence", "terminal"])
-        self.assertTrue(sum(json.loads(row)["suppressed_since_last_event"].values()
+        self.assertTrue(sum(sum(json.loads(row)["suppressed_since_last_event"].values())
                             for row in raw) >= 2)
 
     def test_unknown_origin_and_false_authority_rejected(self):
