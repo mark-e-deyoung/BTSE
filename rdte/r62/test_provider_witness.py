@@ -21,7 +21,7 @@ CONTEXT = {
     "attempt": "r62fixture",
     "app_name": "rdte-btse-r62",
     "dataset": "rdtepool/btse-r62",
-    "manifest_sha256": "a" * 64,
+    "manifest_sha256": "c" * 64,
     "image_id": "sha256:" + "b" * 64,
 }
 
