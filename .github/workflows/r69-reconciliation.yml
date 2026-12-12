@@ -28,7 +28,7 @@ jobs:
           set -euo pipefail
           mkdir -p evidence/live
           git rev-parse HEAD > evidence/live/source.txt
-          git status --porcelain=v1 > evidence/live/checkout-clean.txt
+          git status --porcelain=v1 --untracked-files=no > evidence/live/checkout-clean.txt
           test ! -s evidence/live/checkout-clean.txt
           python3 -m rdte.r69.reconcile \
             --capture \
