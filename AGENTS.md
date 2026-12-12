@@ -12,6 +12,11 @@ discovery/selection, Bitmagnet persistent metadata surveillance, HLIB identity,
 SupraGateway permitted egress, Foundry deployment and the shared native queue
 admission; do not build another control plane or permission service.
 
+**R67 integrated resume and housekeeping:** `rdte/r67/R67-RESUME-AND-RECONCILIATION.md`.
+The canonical Foundry source is imported and blob-pinned; GitHub public PR
+inventory is machine-readable. Research-only PRs and local worktrees are NOT
+silently merged, deleted or accepted. Private BTSE #1 remains the DLE authority.
+
 **R66 durable task + actual libtorrent worker crash tests:** `rdte/r66/README.md`.
 Synthetic Go R26 state is one-writer and held by an owned Linux lock. Never
 mistake its fixture epoch for HLIB, a provider claim or native authority.

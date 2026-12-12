@@ -1,0 +1,846 @@
+{
+  "schema": "btse-r67-open-pr-branch-inventory/v1",
+  "classification": "PUBLIC_SOURCE_METADATA_NOT_MERGE_AUTHORITY",
+  "repository": "mark-e-deyoung/BTSE",
+  "main_sha": "ba84388db44ef72b1ac987789c57784cd4b60ec3",
+  "last_verified_functional": "fc34b965751feb89770ec9971a6864f51d8e4567",
+  "separate_observability_donor": "d225fc52e1a0fe77df387a02dfefbbd3d063daa9",
+  "foundry_source": "add46309865bb630c5ab273fffe8a5576b89b615",
+  "source_query": "repo:mark-e-deyoung/BTSE is:open",
+  "open_pr_count": 69,
+  "rdte_branch_count": 59,
+  "rdte_branch_query_has_more": false,
+  "exact_pr_count": 14,
+  "local_worktrees_inspected": false,
+  "uninspected_pr_heads_unknown": true,
+  "delete_or_merge_approval": "NO_MERGE_TO_MAIN_OR_BULK_CLOSURE",
+  "native_qualification": "HELD",
+  "pull_requests": [
+    {
+      "number": 1,
+      "title": "RDT&E: independent VPN vantages for synthetic DHT and HTTP observations",
+      "updated_at": "2026-12-05T06:22:28Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/1",
+      "area": "early-research-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 2,
+      "title": "RDT&E: upstream DHT library passive reconnaissance without public bootstrap",
+      "updated_at": "2026-12-05T06:26:51Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/2",
+      "area": "early-research-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 3,
+      "title": "RDT&E: one client NIC through a shared dual-exit WireGuard gateway",
+      "updated_at": "2026-12-05T06:47:35Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/3",
+      "area": "early-research-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 4,
+      "title": "RDT&E: actual upstream DHT observations under fixed query budgets",
+      "updated_at": "2026-12-05T06:48:38Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/4",
+      "area": "early-research-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 5,
+      "title": "RDT&E: actual passive upstream DHT traversal through independent WireGuard vantages",
+      "updated_at": "2026-12-05T07:03:58Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/5",
+      "area": "early-research-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 6,
+      "title": "RDT&E: actual DHT datagram admission, retry budgets and revocation",
+      "updated_at": "2026-12-05T07:06:07Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/6",
+      "area": "early-research-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 7,
+      "title": "RDT&E: actual TCP versus MPTCP over two WireGuard paths to a common anchor",
+      "updated_at": "2026-12-05T07:10:25Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/7",
+      "area": "early-research-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 8,
+      "title": "RDT&E: source-scoped observation fusion, verified import projection and sampling bias",
+      "updated_at": "2026-12-05T07:23:10Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/8",
+      "area": "early-research-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 9,
+      "title": "RDT&E: verified selective file/range acquisition and adaptive archive sampling",
+      "updated_at": "2026-12-05T07:29:42Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/9",
+      "area": "early-research-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 10,
+      "title": "RDT&E: BCE-facing verified manifest, scoped samples and interactive preview",
+      "updated_at": "2026-12-05T07:42:39Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/10",
+      "area": "early-research-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 11,
+      "title": "RDT&E: actual BCE consumer / native Bitmagnet / peer composition and durable sample lifecycle",
+      "updated_at": "2026-12-05T08:09:50Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/11",
+      "area": "early-research-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 12,
+      "title": "RDT&E: actual verified-range media transfers and durable asynchronous task lifecycle",
+      "updated_at": "2026-12-05T08:21:52Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/12",
+      "area": "early-research-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 13,
+      "title": "RDT&E: descriptor-first selective recovery across piece layouts",
+      "updated_at": "2026-12-05T08:38:54Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/13",
+      "area": "early-research-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 14,
+      "title": "Research: generated-fixture NNTP discovery strategy screen",
+      "updated_at": "2026-12-05T08:41:52Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/14",
+      "area": "early-research-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 15,
+      "title": "Research: FCDE R1 architecture, identity and native archive screening",
+      "updated_at": "2026-12-05T09:07:12Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/15",
+      "area": "external-fcde",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 16,
+      "title": "Research: FCDE R2 cache economics, identity journal and Kubo feasibility",
+      "updated_at": "2026-12-05T10:17:19Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/16",
+      "area": "external-fcde",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 17,
+      "title": "RDT&E: actual BCE NFO recovery and marginal piece-union planning DOE",
+      "updated_at": "2026-12-05T10:17:19Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/17",
+      "area": "early-research-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 18,
+      "title": "Research: persist content conflict independently of authorization epoch",
+      "updated_at": "2026-12-05T10:17:31Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/18",
+      "area": "early-research-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 19,
+      "title": "Research: recover native Kubo distribution via official release assets",
+      "updated_at": "2026-12-05T10:20:48Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/19",
+      "area": "early-research-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 20,
+      "title": "Research: FCDE R3 resilient harvesting, source ranking and native block closure",
+      "updated_at": "2026-12-05T12:07:50Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/20",
+      "area": "external-fcde",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 21,
+      "title": "Research: correct invalid Kubo network measurements with namespace TCP witness",
+      "updated_at": "2026-12-05T12:10:07Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/21",
+      "area": "early-research-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 22,
+      "title": "R25 research: deterministic capped descriptor planner and independent oracle DOE",
+      "updated_at": "2026-12-11T06:06:13Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/22",
+      "area": "early-research-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 23,
+      "title": "R25 research: structural BCE/BTSE/HLIB/resource causal evidence and adversarial negatives",
+      "updated_at": "2026-12-11T06:06:15Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/23",
+      "area": "early-research-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 24,
+      "title": "Research: FCDE R4 independent OAI-PMH/ResourceSync, NNTP/Atom and DAG budget probes",
+      "updated_at": "2026-12-11T06:08:11Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/24",
+      "area": "external-fcde",
+      "disposition": "preserve-research-lineage",
+      "exact": {
+        "head": "research/fcde-r4-protocol-budget-20261211",
+        "head_sha": "055a0a24ef2c7cb98342db6db7a49e4f892ed684",
+        "base": "research/fcde-r3-network-witness",
+        "base_sha": "198e10cbae839cda847e73d42498fcefd0ad4319",
+        "draft": true,
+        "merged": false,
+        "mergeable": true,
+        "commits": 4,
+        "changed_files": 4
+      }
+    },
+    {
+      "number": 25,
+      "title": "Research: FCDE R4 independent delegated routing and ADC negative-path probes",
+      "updated_at": "2026-12-11T06:08:13Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/25",
+      "area": "external-fcde",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 26,
+      "title": "Research: FCDE R5 source ancestry, failure semantics and bounded loopback transport",
+      "updated_at": "2026-12-11T06:09:40Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/26",
+      "area": "external-fcde",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 27,
+      "title": "R26 research: Go durable multi-target task journal, crash and authority fencing",
+      "updated_at": "2026-12-11T06:16:04Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/27",
+      "area": "early-research-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 28,
+      "title": "R26 research: signed and hash-linked BCE/BTSE/HLIB/resource causal witnesses",
+      "updated_at": "2026-12-11T06:16:06Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/28",
+      "area": "early-research-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 29,
+      "title": "Research: FCDE R6 loss-aware CSA bridge and IOC-versus-federation release gates",
+      "updated_at": "2026-12-11T06:18:53Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/29",
+      "area": "external-fcde",
+      "disposition": "preserve-research-lineage",
+      "exact": {
+        "head": "research/fcde-r6-release-contract-20261211",
+        "head_sha": "278bd05a7a095f57471f163bd94aa9333bc6eb48",
+        "base": "research/fcde-r5-resilience-evidence-20261211",
+        "base_sha": "e0a48f7d6601d6541ad5aa6b4122abfaf8976693",
+        "draft": true,
+        "merged": false,
+        "mergeable": true,
+        "commits": 3,
+        "changed_files": 3
+      }
+    },
+    {
+      "number": 30,
+      "title": "R27 research: verified piece closures inside durable task authority",
+      "updated_at": "2026-12-11T07:22:41Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/30",
+      "area": "early-research-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 31,
+      "title": "R27 research: actual libtorrent/BCE descriptor transfer composed with durable journal",
+      "updated_at": "2026-12-11T07:22:14Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/31",
+      "area": "task-runtime-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": {
+        "head": "rdte/r27-native-peer-journal-20261211",
+        "head_sha": "2fd4c84fea79c8fcb7fc573ae881fe14858c1f82",
+        "base": "rdte/r26-durable-multitarget-journal-20261211",
+        "base_sha": "6c24b3bcabef91e581074976936db8d00431c365",
+        "draft": true,
+        "merged": false,
+        "mergeable": true,
+        "commits": 3,
+        "changed_files": 3
+      }
+    },
+    {
+      "number": 32,
+      "title": "R28 integration: native libtorrent verified piece through Go resource fence and durable task",
+      "updated_at": "2026-12-11T07:31:25Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/32",
+      "area": "task-runtime-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 33,
+      "title": "R29 research: shared BTSE HTTP task contract with external identity and worker-only acquisition",
+      "updated_at": "2026-12-11T07:31:27Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/33",
+      "area": "task-runtime-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 34,
+      "title": "R30 research: single-source native libtorrent + Go task journal + external-authority HTTP control",
+      "updated_at": "2026-12-11T07:34:18Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/34",
+      "area": "task-runtime-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 35,
+      "title": "R31 RDT&E: Linux kernel exclusive task-journal owner and crash-to-UNKNOWN recovery",
+      "updated_at": "2026-12-11T07:38:18Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/35",
+      "area": "task-runtime-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 36,
+      "title": "R32 research: fresh external credential/grant projections and provider-revocation fail-close",
+      "updated_at": "2026-12-11T07:41:30Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/36",
+      "area": "task-runtime-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 37,
+      "title": "R33 critical path: bind HTTP and native piece-task execution to exclusive Linux journal owner",
+      "updated_at": "2026-12-11T07:40:58Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/37",
+      "area": "task-runtime-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 38,
+      "title": "R34 convergence: one locked task journal with fresh externally verified grant fence",
+      "updated_at": "2026-12-11T07:45:12Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/38",
+      "area": "task-runtime-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 39,
+      "title": "R35 RDT&E: actual kernel packet-byte cutoff in isolated TCP namespace",
+      "updated_at": "2026-12-11T08:02:37Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/39",
+      "area": "task-runtime-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 40,
+      "title": "R36 security: recheck HLIB/provider grant after journal status and submission before responding",
+      "updated_at": "2026-12-11T08:02:39Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/40",
+      "area": "task-runtime-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 41,
+      "title": "R37 evidence: tie Go verified-task effect to signed BCE/BTSE/HLIB/resource causal chain",
+      "updated_at": "2026-12-11T08:02:41Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/41",
+      "area": "task-runtime-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 42,
+      "title": "R38 RDT&E: same BTSE HTTP task contract through actual CLI, automation and agent clients",
+      "updated_at": "2026-12-11T08:04:54Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/42",
+      "area": "task-runtime-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 43,
+      "title": "R39 integration: one BTSE task service with post-read grant fence, signed receipt link and CLI/API parity",
+      "updated_at": "2026-12-11T08:06:20Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/43",
+      "area": "task-runtime-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": {
+        "head": "rdte/r39-task-service-convergence-20261211",
+        "head_sha": "cb6346d661d2042fe0260cbf85a35b08162522bc",
+        "base": "rdte/r36-postread-authority-fence-20261211",
+        "base_sha": "518d5ca65c9b6d56c5c3a34248a2aacd7bb18f00",
+        "draft": true,
+        "merged": false,
+        "mergeable": true,
+        "commits": 10,
+        "changed_files": 10
+      }
+    },
+    {
+      "number": 44,
+      "title": "R40 research: bounded multi-target shortlist piece-union cost preview over canonical task plans",
+      "updated_at": "2026-12-11T08:15:19Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/44",
+      "area": "task-runtime-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 45,
+      "title": "R41 source-safe Linux Unix task-control runtime with mandatory HLIB adapter and real CLI journey",
+      "updated_at": "2026-12-11T08:15:21Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/45",
+      "area": "task-runtime-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 46,
+      "title": "R42 research: source-stamped generated-only rootless OCI image and disposable Unix task lifecycle",
+      "updated_at": "2026-12-11T08:30:54Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/46",
+      "area": "task-runtime-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 47,
+      "title": "R43 RDT&E: actual bounded offline multi-target piece-cost CLI for BCE and agents",
+      "updated_at": "2026-12-11T08:30:56Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/47",
+      "area": "protocol-and-metadata-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 48,
+      "title": "R44 integration: exact-source multi-target cost preview, Unix task runtime, and rootless OCI fixture",
+      "updated_at": "2026-12-11T08:33:08Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/48",
+      "area": "protocol-and-metadata-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 49,
+      "title": "R45 RDT&E: BCE read-only shortlist to hash-pinned multi-target BTSE cost preview",
+      "updated_at": "2026-12-11T08:35:28Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/49",
+      "area": "protocol-and-metadata-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 50,
+      "title": "R46 integration: BCE read-only shortlist hash-pin, multi-target budget, local task service and OCI fixture",
+      "updated_at": "2026-12-11T08:38:10Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/50",
+      "area": "protocol-and-metadata-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": {
+        "head": "rdte/r46-bce-handoff-service-convergence-20261211",
+        "head_sha": "549f10fbd312b671422a8e6270f6b9da297d8333",
+        "base": "rdte/r44-preview-runtime-oci-convergence-20261211",
+        "base_sha": "317944f2c34cfdeb3f2256b3f462307d4256c25c",
+        "draft": true,
+        "merged": false,
+        "mergeable": true,
+        "commits": 6,
+        "changed_files": 6
+      }
+    },
+    {
+      "number": 51,
+      "title": "R47 critical path: parse canonical BEP3 v1 info geometry before BCE shortlist budgeting",
+      "updated_at": "2026-12-11T08:50:00Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/51",
+      "area": "protocol-and-metadata-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 52,
+      "title": "R48 native differential: libtorrent BEP3 metadata and independent Go piece geometry",
+      "updated_at": "2026-12-11T08:50:02Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/52",
+      "area": "protocol-and-metadata-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": null
+    },
+    {
+      "number": 53,
+      "title": "R49 integration: canonical BEP3 metadata verified against actual libtorrent, BCE advisory and BTSE runtime",
+      "updated_at": "2026-12-11T08:50:47Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/53",
+      "area": "protocol-and-metadata-donor",
+      "disposition": "preserve-research-lineage",
+      "exact": {
+        "head": "rdte/r49-native-metadata-convergence-20261211",
+        "head_sha": "e86056aa3c24fb82e058fe91d0817ea96869210c",
+        "base": "rdte/r47-parsed-v1-metainfo-20261211",
+        "base_sha": "94b0688cb37d60b9fa1eb3a8574102316c46eb4f",
+        "draft": true,
+        "merged": false,
+        "mergeable": true,
+        "commits": 6,
+        "changed_files": 6
+      }
+    },
+    {
+      "number": 54,
+      "title": "R50: generated fixture portable build custody and abrupt task recovery",
+      "updated_at": "2026-12-11T08:58:08Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/54",
+      "area": "native-custody-donor",
+      "disposition": "held-qualification-donor",
+      "exact": null
+    },
+    {
+      "number": 55,
+      "title": "R51: native amd64/arm64 fixture lifecycle and disposable capsule input",
+      "updated_at": "2026-12-11T09:02:14Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/55",
+      "area": "native-custody-donor",
+      "disposition": "held-qualification-donor",
+      "exact": {
+        "head": "rdte/r51-native-arch-capsule-input-20261211",
+        "head_sha": "13f4591386148c39e1df92b728f45ff696c4371e",
+        "base": "rdte/r50-portable-custody-crash-20261211",
+        "base_sha": "ffbc31bdc7c80b8837779fb1a0bc583732391813",
+        "draft": true,
+        "merged": false,
+        "mergeable": true,
+        "commits": 1,
+        "changed_files": 1
+      }
+    },
+    {
+      "number": 56,
+      "title": "R52: independent fixed capsule custody and archived runtime replay",
+      "updated_at": "2026-12-11T09:19:50Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/56",
+      "area": "native-custody-donor",
+      "disposition": "held-qualification-donor",
+      "exact": null
+    },
+    {
+      "number": 57,
+      "title": "R53: bind exact Docker-save legacy metadata to OCI/Docker manifests",
+      "updated_at": "2026-12-11T10:10:29Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/57",
+      "area": "native-custody-donor",
+      "disposition": "held-qualification-donor",
+      "exact": null
+    },
+    {
+      "number": 58,
+      "title": "R54: held Foundry consumer contract and synthetic recovery observations",
+      "updated_at": "2026-12-11T10:18:25Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/58",
+      "area": "native-custody-donor",
+      "disposition": "held-qualification-donor",
+      "exact": null
+    },
+    {
+      "number": 59,
+      "title": "R55: source-backed Apps and mounted-dataset readback fidelity",
+      "updated_at": "2026-12-11T10:27:02Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/59",
+      "area": "native-custody-donor",
+      "disposition": "held-qualification-donor",
+      "exact": null
+    },
+    {
+      "number": 60,
+      "title": "R56: closed transport projection and isolated hosted import qualification",
+      "updated_at": "2026-12-11T10:37:24Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/60",
+      "area": "native-custody-donor",
+      "disposition": "held-qualification-donor",
+      "exact": {
+        "head": "rdte/r56-closed-transport-20261211",
+        "head_sha": "4b9e921fa6a24e5f6033842c7cc4fa02eaacaf17",
+        "base": "rdte/r55-native-readback-fidelity-20261211",
+        "base_sha": "4bcba0a6710f2c489acb6bb96be6e685a9896080",
+        "draft": true,
+        "merged": false,
+        "mergeable": true,
+        "commits": 4,
+        "changed_files": 4
+      }
+    },
+    {
+      "number": 61,
+      "title": "R57: matched original and closed Docker generated-fixture replay",
+      "updated_at": "2026-12-11T10:53:53Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/61",
+      "area": "native-custody-donor",
+      "disposition": "held-qualification-donor",
+      "exact": null
+    },
+    {
+      "number": 62,
+      "title": "R58: independent hosted kernel witness and held-contract regression",
+      "updated_at": "2026-12-11T11:03:32Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/62",
+      "area": "native-custody-donor",
+      "disposition": "held-qualification-donor",
+      "exact": null
+    },
+    {
+      "number": 63,
+      "title": "R59: correlate retained evidence and project non-authorizing diagnostic views",
+      "updated_at": "2026-12-11T11:12:18Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/63",
+      "area": "native-custody-donor",
+      "disposition": "held-qualification-donor",
+      "exact": null
+    },
+    {
+      "number": 64,
+      "title": "R60: source-pinned native provider gate and portable operator discovery",
+      "updated_at": "2026-12-11T13:28:38Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/64",
+      "area": "native-custody-donor",
+      "disposition": "held-qualification-donor",
+      "exact": {
+        "head": "rdte/r60-native-provider-source-gate-20261211",
+        "head_sha": "4afce3d2245a616b70025c4f53ce139ff4636f71",
+        "base": "main",
+        "base_sha": "ba84388db44ef72b1ac987789c57784cd4b60ec3",
+        "draft": true,
+        "merged": false,
+        "mergeable": true,
+        "commits": 7,
+        "changed_files": 5
+      }
+    },
+    {
+      "number": 65,
+      "title": "R62: direct free-tier GHA executable ingress and read-only provider witness",
+      "updated_at": "2026-12-12T14:33:40Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/65",
+      "area": "observability-donor",
+      "disposition": "review-and-adapt-integration",
+      "exact": {
+        "head": "rdte/r62-direct-gha-ingress-provider-20261212",
+        "head_sha": "b0edbe250597100b1e94a0d92a6eeae02bbb539f",
+        "base": "main",
+        "base_sha": "ba84388db44ef72b1ac987789c57784cd4b60ec3",
+        "draft": true,
+        "merged": false,
+        "mergeable": true,
+        "commits": 15,
+        "changed_files": 8
+      }
+    },
+    {
+      "number": 66,
+      "title": "R63: correlated LRO eventing, mandatory heartbeats and adjustable O&M diagnostics",
+      "updated_at": "2026-12-12T15:35:12Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/66",
+      "area": "observability-donor",
+      "disposition": "review-and-adapt-integration",
+      "exact": {
+        "head": "rdte/r63-lro-eventing-20261212",
+        "head_sha": "c1d9679797282fd2723be6a9d890142cd251a9f0",
+        "base": "rdte/r62-direct-gha-ingress-provider-20261212",
+        "base_sha": "b0edbe250597100b1e94a0d92a6eeae02bbb539f",
+        "draft": true,
+        "merged": false,
+        "mergeable": true,
+        "commits": 17,
+        "changed_files": 8
+      }
+    },
+    {
+      "number": 67,
+      "title": "R64: adopt Foundry canonical event producer/receiver for BTSE hosted causal qualification",
+      "updated_at": "2026-12-12T15:51:19Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/67",
+      "area": "observability-donor",
+      "disposition": "review-and-adapt-integration",
+      "exact": {
+        "head": "rdte/r64-foundry-shared-trace-20261212",
+        "head_sha": "d225fc52e1a0fe77df387a02dfefbbd3d063daa9",
+        "base": "rdte/r63-lro-eventing-20261212",
+        "base_sha": "c1d9679797282fd2723be6a9d890142cd251a9f0",
+        "draft": true,
+        "merged": false,
+        "mergeable": true,
+        "commits": 16,
+        "changed_files": 6
+      }
+    },
+    {
+      "number": 68,
+      "title": "R65: real complete multi-file BitTorrent loopback acquisition and verified staging",
+      "updated_at": "2026-12-12T16:22:24Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/68",
+      "area": "functional-active",
+      "disposition": "compose-isolated-no-main-merge",
+      "exact": {
+        "head": "rdte/r65-functional-local-peer-20261212",
+        "head_sha": "32a352b2db142e11f91f5579694e11c96f392cc9",
+        "base": "rdte/r49-native-metadata-convergence-20261211",
+        "base_sha": "e86056aa3c24fb82e058fe91d0817ea96869210c",
+        "draft": true,
+        "merged": false,
+        "mergeable": true,
+        "commits": 6,
+        "changed_files": 4
+      }
+    },
+    {
+      "number": 69,
+      "title": "R66: journal actual torrent acquisition through R26 and fault-inject real worker crash",
+      "updated_at": "2026-12-12T16:44:09Z",
+      "url": "https://github.com/mark-e-deyoung/BTSE/pull/69",
+      "area": "functional-active",
+      "disposition": "compose-isolated-no-main-merge",
+      "exact": {
+        "head": "rdte/r66-task-journal-functional-20261212",
+        "head_sha": "fc34b965751feb89770ec9971a6864f51d8e4567",
+        "base": "rdte/r65-functional-local-peer-20261212",
+        "base_sha": "32a352b2db142e11f91f5579694e11c96f392cc9",
+        "draft": true,
+        "merged": false,
+        "mergeable": true,
+        "commits": 17,
+        "changed_files": 8
+      }
+    }
+  ],
+  "rdte_branches": [
+    "rdte/independent-vantage-observation-20261205",
+    "rdte/observation-budget-admission-20261205",
+    "rdte/r18-observation-fusion",
+    "rdte/r19-selective-acquisition",
+    "rdte/r20-bce-preview",
+    "rdte/r21-composition-formats-cache",
+    "rdte/r22-native-media-task-lifecycle",
+    "rdte/r23-descriptor-first",
+    "rdte/r24-descriptor-composition-doe",
+    "rdte/r25-capped-planner-20261211",
+    "rdte/r25-crossplane-evidence-20261211",
+    "rdte/r26-durable-multitarget-journal-20261211",
+    "rdte/r26-signed-crossplane-witness-20261211",
+    "rdte/r27-native-peer-journal-20261211",
+    "rdte/r27-verified-piece-task-20261211",
+    "rdte/r28-native-piece-journal-composed-20261211",
+    "rdte/r29-task-http-control-plane-20261211",
+    "rdte/r30-native-control-plane-converged-20261211",
+    "rdte/r31-linux-exclusive-worker-20261211",
+    "rdte/r32-fresh-external-grant-fence-20261211",
+    "rdte/r33-locked-runtime-journal-20261211",
+    "rdte/r34-owned-fresh-authority-convergence-20261211",
+    "rdte/r35-kernel-packet-budget-20261211",
+    "rdte/r36-postread-authority-fence-20261211",
+    "rdte/r37-effect-receipt-causal-link-20261211",
+    "rdte/r38-task-client-parity-20261211",
+    "rdte/r39-task-service-convergence-20261211",
+    "rdte/r40-multitarget-piece-budget-20261211",
+    "rdte/r41-owned-unix-task-runtime-20261211",
+    "rdte/r42-fixture-oci-custody-20261211",
+    "rdte/r43-offline-shortlist-cost-cli-20261211",
+    "rdte/r44-preview-runtime-oci-convergence-20261211",
+    "rdte/r45-bce-pinned-shortlist-handoff-20261211",
+    "rdte/r46-bce-handoff-service-convergence-20261211",
+    "rdte/r47-parsed-v1-metainfo-20261211",
+    "rdte/r48-native-libtorrent-geometry-oracle-20261211",
+    "rdte/r49-native-metadata-convergence-20261211",
+    "rdte/r50-portable-custody-crash-20261211",
+    "rdte/r51-native-arch-capsule-input-20261211",
+    "rdte/r52-independent-capsule-custody-20261211",
+    "rdte/r53-dual-layout-closure-20261211",
+    "rdte/r54-foundry-consumer-contract-20261211",
+    "rdte/r55-native-readback-fidelity-20261211",
+    "rdte/r56-closed-transport-20261211",
+    "rdte/r57-matched-transport-replay-20261211",
+    "rdte/r58-independent-kernel-witness-20261211",
+    "rdte/r59-correlated-diagnostics-20261211",
+    "rdte/r60-native-provider-source-gate-20261211",
+    "rdte/r62-direct-gha-ingress-provider-20261212",
+    "rdte/r63-lro-eventing-20261212",
+    "rdte/r64-foundry-shared-trace-20261212",
+    "rdte/r65-functional-local-peer-20261212",
+    "rdte/r66-task-journal-functional-20261212",
+    "rdte/r67-functional-resume-convergence-20261212",
+    "rdte/single-interface-multi-exit-20261205",
+    "rdte/stable-anchor-mptcp-20261205",
+    "rdte/typed-reconnaissance-budget-doe-20261205",
+    "rdte/upstream-dht-passive-reconnaissance-20261205",
+    "rdte/upstream-dht-wireguard-20261205"
+  ],
+  "reconciliation": "R67 isolation from R66; preserve all branch/review lineage; promote only after exact-head test and owner approval; no missing release authority inferred",
+  "rdte_branch_query_pages": 2,
+  "rdte_branch_inventory_complete": true,
+  "rdte_branch_orphans_not_inferred_without_all_pr_refs": true
+}
