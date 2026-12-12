@@ -11,7 +11,7 @@ provide independently replayable supporting evidence.
 
 Start from last accepted hosted
 [checkpoint R68](https://github.com/mark-e-deyoung/BTSE/tree/checkpoint/r68-hosted-successor-and-status-20261212)
-at exact \`ad4f90d383abde57c835efeed2f6708fffef13df\`. It qualifies
+at exact `ad4f90d383abde57c835efeed2f6708fffef13df`. It qualifies
 real loopback BitTorrent R26 task recovery, explicit signed generated-only
 successor and read-only Go/Foundry status. **It does not establish real
 HLIB/AD/SupraGateway identity, native TrueNAS effects, or production readiness.**
@@ -19,7 +19,7 @@ HLIB/AD/SupraGateway identity, native TrueNAS effects, or production readiness.*
 R69 adds two independent direct standard public/free-tier GHA workcells:
 
 1. **Live GitHub census:** only against the exact
-   \`mark-e-deyoung/BTSE\` public repository. Use GitHub's built-in ephemeral
+   `mark-e-deyoung/BTSE` public repository. Use GitHub's built-in ephemeral
    read-only token, no private access, no API writes, and bounded paginated
    REST GETs. Collect exact open PR numbers, public titles, head/base refs,
    SHAs and draft state; all remote branches, and public open *non-PR* issues.
@@ -37,7 +37,7 @@ R69 adds two independent direct standard public/free-tier GHA workcells:
    public-scope restrictions, output overwrite and unpaired-branch retention.
    No live network, GitHub account or credentials are required.
 
-The hosted workflow's own ephemeral checkout's \`git worktree list\`
+The hosted workflow's own ephemeral checkout's `git worktree list`
 establishes only **its own worktree count**, without exporting paths.
 It cannot discover the owner's local machines, unmounted desktops,
 TrueNAS worktrees, private checkout dirtiness, or private scheduler state.
@@ -48,24 +48,24 @@ authorized source-side observation.
 
 Inside the repository, run offline synthetic tests:
 
-\`\`\`sh
+```sh
 python3 -m unittest -v rdte.r69.test_reconcile
 python3 -O -m unittest -v rdte.r69.test_reconcile
-\`\`\`
+```
 
 To collect the public live census inside the repo's **public Actions**
 runtime, use an ephemeral GitHub Actions token with repository
-\`contents: read\`, \`issues: read\` and \`pull-requests: read\`,
-while \`GITHUB_REPOSITORY=mark-e-deyoung/BTSE\`:
+`contents: read`, `issues: read` and `pull-requests: read`,
+while `GITHUB_REPOSITORY=mark-e-deyoung/BTSE`:
 
-\`\`\`sh
+```sh
 python3 -m rdte.r69.reconcile --capture \
   --authority "$PWD/rdte/r69/authority.json" \
   --snapshot "$PWD/evidence/live/public-snapshot.json" \
   --out "$PWD/evidence/live/reconciliation.json" \
   --text-out "$PWD/evidence/live/status.txt" \
   --checkout "$PWD"
-\`\`\`
+```
 
 Never use a personal access token or copy private issue bodies into a public
 artifact. The live census **does not** read or alter GitHub branch protections,
@@ -88,9 +88,9 @@ The validator classifies PRs only for **retention and review**:
 - Native deployment/production release: **HOLD** pending independent
   HLIB/SupraGateway/TrueNAS admission, effect and retirement evidence.
 
-The validator explicitly returns \`merge_to_main=false\`,
-\`close_pr=false\`, \`delete_branch=false\` for every PR and
-\`production_ready=false\`. A successful source graph only means
+The validator explicitly returns `merge_to_main=false`,
+`close_pr=false`, `delete_branch=false` for every PR and
+`production_ready=false`. A successful source graph only means
 that the present upstream ancestry matches the R68 baseline.
 It **cannot grant** owner permission to merge/close, nor is a passing
 public GHA equivalent to native TrueNAS admission or a new CPE concept.
@@ -101,7 +101,7 @@ No new canonical CPE concepts are needed to distinguish a GitHub branch,
 PR request, attempt, operation, evidence source and authoritative accepted
 release. These semantic boundaries are proposed to the existing
 [CPE research-only #486](https://github.com/mark-e-deyoung/concept-policy-engine-private/issues/486)
-with \`concept_id=null\`, not promoted or lexicalized.
+with `concept_id=null`, not promoted or lexicalized.
 
 After exact-head jobs pass, link the original artifact ZIP SHA-256/CRC,
 source, snapshot hashes, live public census counts, and failed-first
