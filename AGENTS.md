@@ -12,6 +12,10 @@ discovery/selection, Bitmagnet persistent metadata surveillance, HLIB identity,
 SupraGateway permitted egress, Foundry deployment and the shared native queue
 admission; do not build another control plane or permission service.
 
+**R68 bounded signed synthetic successor and read-only views:** `rdte/r68/README.md`.
+R68's generated signer is NOT a production identity issuer. The old R26
+UNKNOWN task remains a tombstone; no implicit retry or HLIB grant.
+
 **R67 integrated resume and housekeeping:** `rdte/r67/R67-RESUME-AND-RECONCILIATION.md`.
 The canonical Foundry source is imported and blob-pinned; GitHub public PR
 inventory is machine-readable. Research-only PRs and local worktrees are NOT
