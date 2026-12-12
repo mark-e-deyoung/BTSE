@@ -12,6 +12,8 @@ discovery/selection, Bitmagnet persistent metadata surveillance, HLIB identity,
 SupraGateway permitted egress, Foundry deployment and the shared native queue
 admission; do not build another control plane or permission service.
 
+**R69 public repository hygiene and fail-closed reconciliation:** `rdte/r69/README.md` and `rdte/r69/R69-RESUME-AND-RECONCILIATION.md`. This is a read-only source graph audit of PRs, branches, open public issues, and only the hosted runner's ephemeral checkout. It cannot inspect private/local worktrees, authorize merges or closures, or replace the active private BTSE DLE. A clean public graph does not qualify native effects.
+
 **R68 bounded signed synthetic successor and read-only views:** `rdte/r68/README.md`.
 R68's generated signer is NOT a production identity issuer. The old R26
 UNKNOWN task remains a tombstone; no implicit retry or HLIB grant.
