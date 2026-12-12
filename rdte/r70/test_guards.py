@@ -141,6 +141,19 @@ class GuardTests(unittest.TestCase):
             with self.subTest(heartbeat=heartbeat),self.assertRaises(Refused):
                 Diagnostics(heartbeat_ms=heartbeat)
 
+
+    def test_long_running_host_local_observer_diagnostic_memory_is_bounded(self):
+        seen=[]
+        diagnostics=Diagnostics(emit=lambda _: None,verbosity="info",heartbeat_ms=100)
+        for _ in range(1200):
+            diagnostics.event("SERVER_OBSERVER_ALIVE","heartbeat",level="info")
+        self.assertEqual(len(diagnostics.events),1024)
+        self.assertEqual(diagnostics.seq,1200)
+        self.assertEqual(diagnostics.events[0]["sequence"],177)
+        self.assertEqual(diagnostics.events[-1]["sequence"],1200)
+        self.assertTrue(all(not row["native_authority"] and
+                            row["worker_liveness"]=="UNKNOWN" for row in diagnostics.events))
+
     def test_actual_subprocess_sigterm_owns_exact_socket_and_removes_only_its_inode(self):
         token=secrets.token_hex(32)
         env=dict(os.environ,BTSE_R70_LOCAL_TOKEN=token,
