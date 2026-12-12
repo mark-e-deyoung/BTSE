@@ -44,10 +44,10 @@ class FunctionalTraceTests(unittest.TestCase):
             self.assertTrue(report["journal_cursor"]["records"] >= 14)
             self.assertEqual(report["event_count"], report["journal_cursor"]["records"])
             kinds = report["producer_kinds"]
-            self.assertEqual(kinds, [["admission", "control"],
-                                      ["executor", "observer"],
-                                      ["runtime", "worker"],
-                                      ["reconciler", "validator"]])
+            self.assertEqual(kinds, [("admission", "control"),
+                                      ("executor", "observer"),
+                                      ("runtime", "worker"),
+                                      ("reconciler", "validator")])
             self.assertEqual(len(report["foundry_live_projection"]["streams"]), 4)
             self.assertTrue(all(x["continuity"] == "CONTIGUOUS" for x in
                                 report["foundry_live_projection"]["streams"]))
