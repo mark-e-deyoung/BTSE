@@ -218,5 +218,18 @@ class ReconciliationTests(unittest.TestCase):
         with self.assertRaisesRegex(Refusal,"OPEN_PR_COUNT_UNEXPECTED_DROP"):
             evaluate(self.data,self.anchor)
 
+
+    def test_external_api_response_limit_not_equivalent_to_sanitized_output(self):
+        # Public GitHub API pull/issue JSON can contain long public bodies
+        # which are deliberately dropped from the saved minimized snapshot.
+        from rdte.r69.reconcile import MAX_RESPONSE, MAX_SNAPSHOT
+        raw=json.dumps({"public_body_discarded":"x"*(MAX_SNAPSHOT+100)}).encode()
+        with self.assertRaisesRegex(Refusal,"JSON_SIZE_REFUSED"):
+            decode(raw)
+        self.assertEqual(len(decode(raw,max_bytes=MAX_RESPONSE)["public_body_discarded"]),
+                         MAX_SNAPSHOT+100)
+        with self.assertRaisesRegex(Refusal,"JSON_SIZE_REFUSED"):
+            decode(b"x"*(MAX_RESPONSE+1),max_bytes=MAX_RESPONSE)
+
 if __name__=="__main__":
     unittest.main(verbosity=2)
