@@ -7,6 +7,7 @@ control plane. Work/task state is owned by Go R26 and Foundry #352, not this API
 """
 from __future__ import annotations
 
+from collections import deque
 import argparse
 import hmac
 from http.server import BaseHTTPRequestHandler
@@ -113,7 +114,7 @@ class Diagnostics:
         self.heartbeat_ms=heartbeat_ms
         self.lock=threading.Lock()
         self.seq=0
-        self.events=[]
+        self.events=deque(maxlen=1024) # bounded host-local diagnostic memory; NOT native custody
         self.started=time.monotonic_ns()
 
     def event(self,code,phase,level="info"):
