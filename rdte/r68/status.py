@@ -97,14 +97,14 @@ def read_status(binary: Path,state_dir: Path,manifest: Path,stage: Path,request:
 
 def snapshot(binary: Path,state: Path,manifest: Path,stage: Path,
              journal: Path,anchor_file: Path,foundry: Path,work: str,attempt_label: str,
-             request: str,epoch: int)->dict:
+             request: str,epoch: int,*,source_sha=None)->dict:
     require(os.getenv("BTSE_R68_STATUS_VIEW")=="1","STATUS_VIEW_GUARD_REFUSED")
     task_path=state/"tasks.json"
     before_task=sha(owned_regular(task_path))
     before_journal=sha(owned_regular(journal,MAX_JOURNAL_BYTES))
     external_anchor=load_anchor(anchor_file)
     ev,_,jo=upstream(foundry)
-    contexts=identities(work,attempt_label,ev)
+    contexts=identities(work,attempt_label,ev,**({"source_sha":source_sha} if source_sha is not None else {}))
     r26=read_status(binary,state,manifest,stage,request,epoch)
     # Exact caller-held anchor, not just digest of untrusted archive.
     with jo.Journal.resume(journal,contexts,external_anchor) as store:
@@ -180,12 +180,13 @@ def main(argv=None):
     p.add_argument("--attempt-label",required=True)
     p.add_argument("--request",required=True)
     p.add_argument("--epoch",type=int,default=1)
+    p.add_argument("--source-sha",default=None)
     p.add_argument("--format",choices=("json","text"),default="json")
     args=p.parse_args(argv)
     try:
         doc=snapshot(args.control,args.state_dir,args.manifest,args.stage,
                      args.journal,args.anchor,args.foundry,args.work,
-                     args.attempt_label,args.request,args.epoch)
+                     args.attempt_label,args.request,args.epoch,source_sha=args.source_sha)
         sys.stdout.write(render(doc,args.format))
         return 0
     except (Refused,OSError,ValueError) as e:

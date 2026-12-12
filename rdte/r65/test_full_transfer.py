@@ -170,7 +170,7 @@ def params(ti, save: Path, seeding: bool):
 
 
 def run_loopback(root: Path, files: list[tuple[str, bytes]],
-                 *, budget_bytes: int = MAX_BYTES, on_progress=None,
+                 *, budget_bytes: int = MAX_BYTES, on_progress=None, on_poll=None,
                  fixture_upload_limit: int | None = None,
                  fixture_piece_window: int | None = None) -> dict:
     expected, raw, ti = manifest(files)
@@ -228,6 +228,9 @@ def run_loopback(root: Path, files: list[tuple[str, bytes]],
             status = h.status()
             have = sum(bool(h.have_piece(i)) for i in range(ti.num_pieces()))
             now = time.monotonic()
+            # Optional cooperative worker pulse, distinct from progress.
+            if on_poll is not None:
+                on_poll()
             seen_peer = seen_peer or status.num_peers > 0
             if have > max_verified_pieces:
                 max_verified_pieces = have

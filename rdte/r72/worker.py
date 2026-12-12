@@ -1,0 +1,44 @@
+"""Actual child-owned generated-only R65 execution and canonical Foundry stream."""
+import argparse
+from pathlib import Path
+import sys
+from rdte.r67.functional_trace import digest, identities, upstream
+from rdte.r72.common import ATTEMPT, MODES, gate, policy
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--root", type=Path, required=True)
+    p.add_argument("--foundry", type=Path, required=True)
+    p.add_argument("--source", required=True)
+    p.add_argument("--task", choices=tuple(MODES), required=True)
+    p.add_argument("--heartbeat", type=int, required=True)
+    p.add_argument("--log-level", required=True)
+    a = p.parse_args()
+    gate(a.root, a.source)
+    ev, _, _ = upstream(a.foundry)
+    ctx = identities(a.task, ATTEMPT, ev, source_sha=a.source)[2]
+    emitter = ev.Emitter(ctx, policy(a.heartbeat, a.log_level),
+                         lambda line: (sys.stdout.write(line), sys.stdout.flush()))
+    emitter.event("started", "runtime_realization")
+    emitter.heartbeat("runtime_realization")
+    try:
+        from rdte.r65.test_full_transfer import fixture_files, manifest, run_loopback
+        files = fixture_files()
+        spec, _, _ = manifest(files)
+        def progress(have, total):
+            emitter.event("progress", "runtime_realization",
+                          evidence_sha256=digest({"have":have,"total":total,"info_sha1":spec["info_sha1"]}))
+        report = run_loopback(a.root, files, on_progress=progress,
+            on_poll=lambda: emitter.heartbeat("runtime_realization"),
+            fixture_upload_limit=256*1024,
+            fixture_piece_window=None if MODES[a.task]=="complete" else 2)
+        emitter.event("evidence", "qualification", evidence_sha256=digest({
+            "verified_bytes":report["verified_bytes"],"staged_sha256":report["staged_sha256"]}))
+        emitter.event("terminal", "qualification", outcome="completed")
+        return 0
+    except Exception:
+        emitter.event("terminal", "runtime_realization", outcome="failed", code="unexpected_error")
+        return 2
+
+if __name__ == "__main__":
+    raise SystemExit(main())
