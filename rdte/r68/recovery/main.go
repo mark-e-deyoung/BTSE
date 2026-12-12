@@ -21,6 +21,7 @@ import (
 )
 const schema="btse-r68-synthetic-successor/v1"
 const maxDecision=4096
+const maxManifest=32768
 var refused=errors.New("R68_UNTRUSTED_OR_AMBIGUOUS_RECOVERY_REFUSED")
 
 type decision struct{
@@ -78,14 +79,14 @@ func hex64(s string)bool{
  for _,c:=range s{if !((c>='0'&&c<='9')||(c>='a'&&c<='f')){return false}}
  return true
 }
-func regularAbsolute(path string)([]byte,error){
+func regularAbsolute(path string,maxBytes int64)([]byte,error){
  if !filepath.IsAbs(path){return nil,refused}
  st,err:=os.Lstat(path)
- if err!=nil||!st.Mode().IsRegular()||st.Mode()&os.ModeSymlink!=0||st.Size()<1||st.Size()>maxDecision{return nil,refused}
+ if err!=nil||!st.Mode().IsRegular()||st.Mode()&os.ModeSymlink!=0||st.Size()<1||st.Size()>maxBytes{return nil,refused}
  return os.ReadFile(path)
 }
 func readCanonical(path string,v any)([]byte,error){
- raw,err:=regularAbsolute(path);if err!=nil{return nil,refused}
+ raw,err:=regularAbsolute(path,maxDecision);if err!=nil{return nil,refused}
  dec:=json.NewDecoder(bytes.NewReader(raw));dec.DisallowUnknownFields()
  if err=dec.Decode(v);err!=nil{return nil,refused}
  var trailing any
@@ -101,8 +102,8 @@ func validateSignedDecision(decisionPath,signaturePath,keyPath,retirementPath,ma
  var d decision
  var witness retirement
  raw,err:=readCanonical(decisionPath,&d);if err!=nil{return d,witness,"",refused}
- keyData,err:=regularAbsolute(keyPath);if err!=nil{return d,witness,"",refused}
- sigData,err:=regularAbsolute(signaturePath);if err!=nil{return d,witness,"",refused}
+ keyData,err:=regularAbsolute(keyPath,maxDecision);if err!=nil{return d,witness,"",refused}
+ sigData,err:=regularAbsolute(signaturePath,maxDecision);if err!=nil{return d,witness,"",refused}
  key,err:=hex.DecodeString(strings.TrimSpace(string(keyData)))
  if err!=nil||len(key)!=ed25519.PublicKeySize{return d,witness,"",refused}
  sig,err:=hex.DecodeString(strings.TrimSpace(string(sigData)))
@@ -117,7 +118,7 @@ func validateSignedDecision(decisionPath,signaturePath,keyPath,retirementPath,ma
     d.ExpiresUnix<=time.Now().Unix()||d.ExpiresUnix>time.Now().Unix()+300{
   return d,witness,"",refused
  }
- man,err:=regularAbsolute(manifestPath)
+ man,err:=regularAbsolute(manifestPath,maxManifest)
  if err!=nil||sha(man)!=d.ManifestSHA256{return d,witness,"",refused}
  seen,err:=readCanonical(retirementPath,&witness)
  if err!=nil||sha(seen)!=d.RetirementSHA256||
