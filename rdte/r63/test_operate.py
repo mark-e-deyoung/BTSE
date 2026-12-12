@@ -71,9 +71,9 @@ class OperationTests(unittest.TestCase):
 
     def test_actual_ingress_and_real_loopback_provider_correlate(self):
         a = run_ingress(self.bin, self.src, self.workspace, self.output,
-                        self.identity, self.digest, self.settings, fixture_latency_ms=180)
+                        self.identity, self.digest, self.settings, fixture_latency_ms=650)
         b = run_provider(self.endpoint, self.context, self.output,
-                         self.identity, self.settings, fixture_latency_ms=170,
+                         self.identity, self.settings, fixture_latency_ms=650,
                          caused_by_sha256=a['trace']['last_event_sha256'])
         combined = correlate(a, b)
         self.assertEqual(combined['classification'], 'HOSTED_TRACE_CORRELATED_NOT_NATIVE')
