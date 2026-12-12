@@ -54,7 +54,7 @@ func validHex(s string,n int)bool{
  return true
 }
 func safeName(s string)bool{
- if len(s)==0||len(s)>160||strings.ContainsAny(s,"\:")||strings.HasPrefix(s,"/"){return false}
+ if len(s)==0||len(s)>160||strings.ContainsAny(s,"\\:")||strings.HasPrefix(s,"/"){return false}
  for _,part:=range strings.Split(s,"/"){
   if len(part)<1||len(part)>64||part=="."||part==".."||strings.HasPrefix(part,".")||strings.HasSuffix(part,".")||strings.HasSuffix(part," "){return false}
   for _,c:=range part{if !((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='.'||c=='_'||c=='-'){return false}}
