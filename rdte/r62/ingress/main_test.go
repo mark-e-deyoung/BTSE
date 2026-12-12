@@ -140,6 +140,7 @@ func TestMissingVerifyAndSymlinkAttemptRefused(t *testing.T) {
     _,err:=ingest("",workspace,"absent",digest,syntheticManifest,1024,true)
     assertCode(t,err,"MISSING_ATTEMPT")
     parent:=filepath.Join(workspace,"attempts")
+    if err:=os.Mkdir(parent,0700);err!=nil {t.Fatal(err)}
     target:=filepath.Join(workspace,"other")
     if err:=os.Mkdir(target,0700);err!=nil {t.Fatal(err)}
     if err:=os.Symlink(target,filepath.Join(parent,"attempt-escape"));err!=nil {t.Fatal(err)}
