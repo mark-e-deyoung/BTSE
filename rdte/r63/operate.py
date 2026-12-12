@@ -12,7 +12,7 @@ from pathlib import Path
 import subprocess
 import time
 
-from .lifecycle import EventStream, Settings, EventRefusal, checked_identity, validate_stream, need
+from .lifecycle import EventStream, Settings, EventRefusal, checked_identity, validate_stream, need, GENESIS
 from rdte.r62 import provider_witness
 
 
@@ -94,7 +94,8 @@ def run_ingress(binary: Path, source: Path, workspace: Path, outdir: Path, ident
 
 
 def run_provider(endpoint: str, context: dict, outdir: Path, identity: dict,
-                 config: Settings, *, fixture_latency_ms: int = 0) -> dict:
+                 config: Settings, *, fixture_latency_ms: int = 0,
+                 caused_by_sha256: str = GENESIS) -> dict:
     """Observed real read-only R62 loopback RPC provider, not native TrueNAS DDP."""
     identity = checked_identity(identity)
     outdir = _outdir(outdir)
@@ -103,7 +104,8 @@ def run_provider(endpoint: str, context: dict, outdir: Path, identity: dict,
          context.get('manifest_sha256') == identity['manifest_sha256'],
          'PROVIDER_CONTEXT_IDENTITY_REFUSED')
     path = outdir / 'provider-events.jsonl'
-    with EventStream(path, dict(identity, producer_id='provider-hosted'), config) as writer:
+    with EventStream(path, dict(identity, producer_id='provider-hosted'), config,
+                     parent_event_sha256=caused_by_sha256) as writer:
         try:
             writer.transition('admission', 'screen', 'FIXTURE_ALLOWED')
             writer.log('debug', 'NATIVE_ADMISSION_HELD')
@@ -144,6 +146,8 @@ def correlate(ingress_report: dict, provider_report: dict) -> dict:
     keys = ('work_id', 'trace_id', 'attempt_id', 'manifest_sha256')
     need(all(a[k] == b[k] for k in keys), 'CROSS_COMPONENT_IDENTITY_MISMATCH')
     need(a['producer_id'] != b['producer_id'], 'DUPLICATE_PRODUCER')
+    need(provider_report['trace'].get('parent_event_sha256') ==
+         ingress_report['trace']['last_event_sha256'], 'CAUSAL_HANDOFF_MISSING')
     need(ingress_report['trace']['terminal'] == provider_report['trace']['terminal'] == 'SUCCEEDED',
          'CROSS_COMPONENT_NON_SUCCESS')
     return {
