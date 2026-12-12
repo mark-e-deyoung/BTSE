@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import json
 from http.server import ThreadingHTTPServer
 import os
 from pathlib import Path
@@ -88,6 +89,15 @@ class OperationTests(unittest.TestCase):
         self.assertEqual(a['receipt']['bytes'], self.src.stat().st_size)
         self.assertTrue(a['readback']['idempotent'])
         self.assertEqual(b['receipt']['requested_methods'], self.server.calls)
+        # GHA retains only synthetic, scoped cross-component source evidence.
+        retained = os.environ.get('BTSE_R63_EVIDENCE_DIR')
+        if retained:
+            target = Path(retained)
+            target.mkdir(parents=True, exist_ok=True)
+            for name in ('ingress-events.jsonl', 'provider-events.jsonl'):
+                (target / name).write_bytes((self.output / name).read_bytes())
+            (target / 'reconciliation.json').write_text(
+                json.dumps(combined, indent=2, sort_keys=True) + '\n', encoding='utf-8')
 
     def test_failed_real_ingress_retains_failure_terminal(self):
         with self.assertRaisesRegex(EventRefusal, 'OWNED_CHILD_FAILED'):
