@@ -34,6 +34,7 @@ jobs:
           python3 --version | tee evidence/journey/python.txt
           go version | tee evidence/journey/go.txt
           export PYTHONDONTWRITEBYTECODE=1 GOTOOLCHAIN=local
+          export PYTHONPATH="$PWD"
           export BTSE_R64_EVIDENCE_DIR="$PWD/evidence/journey"
           python3 rdte/r64/test_foundry_bridge.py --foundry-root "$PWD/foundry-upstream" 2>&1 | tee evidence/journey/tests.txt
           python3 - <<'PY'
@@ -85,6 +86,7 @@ jobs:
           git rev-parse HEAD > evidence/negatives/source.txt
           git -C foundry-upstream rev-parse HEAD > evidence/negatives/foundry-source.txt
           export PYTHONDONTWRITEBYTECODE=1
+          export PYTHONPATH="$PWD"
           python3 rdte/r64/test_receiver_faults.py --foundry-root "$PWD/foundry-upstream" 2>&1 | tee evidence/negatives/normal.txt
           python3 -O rdte/r64/test_receiver_faults.py --foundry-root "$PWD/foundry-upstream" 2>&1 | tee evidence/negatives/optimized.txt
           echo 'PUBLIC_SYNTHETIC_FAULT_FIXTURES; no native claim, retry, secrets, private corpus, new controller or production state' > evidence/negatives/scope.txt
