@@ -1,0 +1,96 @@
+name: R72 repeated actual hosted workload lifecycle
+on:
+  pull_request:
+    types: [opened, synchronize]
+    paths:
+      - 'rdte/r72/**'
+      - 'rdte/r65/test_full_transfer.py'
+      - 'rdte/r67/functional_trace.py'
+      - 'rdte/r68/status.py'
+      - '.github/workflows/r72-bounded-workload.yml'
+permissions:
+  contents: read
+jobs:
+  repeated-four-task-lifecycle:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r72-bounded-worker-lifecycle-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: SemperSupra/truenas-app-foundry
+          ref: add46309865bb630c5ab273fffe8a5576b89b615
+          path: foundry-source
+          persist-credentials: false
+      - name: Install native generated-only loopback engine
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-libtorrent iproute2
+      - name: Exact source and existing Go R26 bridge
+        run: |
+          set -euo pipefail
+          mkdir -p bin evidence/actual
+          git rev-parse HEAD > evidence/actual/source.txt
+          git -C foundry-source rev-parse HEAD > evidence/actual/foundry-source.txt
+          test "$(cat evidence/actual/foundry-source.txt)" = add46309865bb630c5ab273fffe8a5576b89b615
+          GO111MODULE=off GOPROXY=off GOSUMDB=off CGO_ENABLED=0 go build -trimpath -o bin/btse-r66-control ./rdte/r66/control
+      - name: Execute four actual child tasks in two waves
+        run: |
+          set -euo pipefail
+          export BTSE_R72_GENERATED_ONLY=1 BTSE_R66_GENERATED_ONLY=1 BTSE_R68_STATUS_VIEW=1
+          export BTSE_R72_CONTROL="$PWD/bin/btse-r66-control" BTSE_R72_FOUNDRY="$PWD/foundry-source"
+          export BTSE_R72_SOURCE="$(git rev-parse HEAD)" BTSE_R72_EVIDENCE_DIR="$PWD/evidence/actual" PYTHONPATH="$PWD"
+          sudo --preserve-env=BTSE_R72_GENERATED_ONLY,BTSE_R66_GENERATED_ONLY,BTSE_R68_STATUS_VIEW,BTSE_R72_CONTROL,BTSE_R72_FOUNDRY,BTSE_R72_SOURCE,BTSE_R72_EVIDENCE_DIR,PYTHONPATH unshare --net bash -c '
+            set -euo pipefail
+            ip link set lo up
+            test "$(ip -o link show | wc -l)" -eq 1
+            test -z "$(ip route show)"
+            /usr/bin/python3 -m unittest -v rdte.r72.test_batch.BatchTests
+          ' 2>&1 | tee evidence/actual/tests.txt
+          python3 - <<'PY'
+          import json,pathlib
+          d=json.loads(pathlib.Path("evidence/actual/batch.json").read_text())
+          assert d["classification"]=="HOSTED_GENERATED_FOUR_TASK_TWO_WAVE_NOT_NATIVE"
+          assert d["waves"]==2 and d["max_parallel"]==2
+          assert {r["task"]:r["state"] for r in d["tasks"]}=={"complete-a":"VERIFIED","complete-b":"VERIFIED","interrupted":"UNKNOWN","cancelled":"CANCELLED"}
+          assert d["fresh_process_status_replay"]==4
+          assert d["duplicate_task_refused"] and d["duplicate_batch_refused"]
+          assert not any(d[k] for k in ("native_admission","production_ready","retry_authorized"))
+          print("R72_FOUR_REAL_HOSTED_TASKS_PASS")
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r72-actual-four-task-lifecycle
+          path: evidence/actual/
+          retention-days: 7
+  guard-and-regression:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r72-bounded-worker-lifecycle-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Independent generated guard and existing ingress regression
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/guards
+          git rev-parse HEAD > evidence/guards/source.txt
+          export BTSE_R72_GENERATED_ONLY=1 BTSE_R66_GENERATED_ONLY=1 BTSE_R68_STATUS_VIEW=1
+          python3 -m unittest -v rdte.r72.test_batch.GuardTests rdte.r71.test_ingress 2>&1 | tee evidence/guards/normal.txt
+          python3 -O -m unittest -v rdte.r72.test_batch.GuardTests rdte.r71.test_ingress 2>&1 | tee evidence/guards/optimized.txt
+          grep -q 'Ran 9 tests' evidence/guards/normal.txt
+          grep -q 'Ran 9 tests' evidence/guards/optimized.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r72-guard-and-ingress-regression
+          path: evidence/guards/
+          retention-days: 7

@@ -81,7 +81,7 @@ def token(text: str, width: int) -> str:
     return hashlib.sha256(("btse-r67:" + text).encode()).hexdigest()[:width]
 
 
-def identities(work: str, attempt: str, ev) -> list[dict]:
+def identities(work: str, attempt: str, ev, *, source_sha=R66_DONOR) -> list[dict]:
     require(type(work) is str and type(attempt) is str and
             1 <= len(work) <= 64 and 1 <= len(attempt) <= 32 and
             all(x.isascii() and (x.islower() or x.isdigit() or x in "_-")
@@ -99,7 +99,7 @@ def identities(work: str, attempt: str, ev) -> list[dict]:
             "assignment_id": token(f"hosted-only-assignment:{work}:{attempt}", 32),
             "incarnation_id": token(f"incarnation:{work}:{attempt}:{i}", 32),
             "clock_domain_id": token(f"clock:{work}:{attempt}:{i}", 32),
-            "source_sha": R66_DONOR,
+            "source_sha": source_sha,
             "target_sha256": hashlib.sha256(b"HOSTED-ISOLATED-LOOPBACK").hexdigest(),
             "span_id": span, "parent_span_id": previous,
             "component": component, "role": role,
@@ -138,13 +138,14 @@ class Recorder:
 
 
 def run_go(executable: Path, state: Path, manifest: Path, stage: Path,
-           command: str, *, attempt: int = 0, success=True):
+           command: str, *, attempt: int = 0, success=True,
+           request: str = "r67-functional", epoch: int = 1):
     require(executable.is_absolute() and executable.name == "btse-r66-control"
             and executable.is_file(), "R66_BINARY_REFUSED")
     require(os.getenv("BTSE_R66_GENERATED_ONLY") == "1", "SYNTHETIC_GUARD_REFUSED")
     argv = [str(executable), "--op", command, "--state-dir", str(state),
-            "--manifest", str(manifest), "--request", "r67-functional",
-            "--epoch", "1", "--attempt", str(attempt), "--stage", str(stage)]
+            "--manifest", str(manifest), "--request", request,
+            "--epoch", str(epoch), "--attempt", str(attempt), "--stage", str(stage)]
     p = subprocess.run(argv, capture_output=True, text=True, timeout=15, check=False)
     require(len(p.stdout) <= 4096 and len(p.stderr) <= 4096, "GO_RECEIPT_OVERSIZE")
     if not success:
