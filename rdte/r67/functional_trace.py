@@ -245,7 +245,7 @@ def functional(root: Path, foundry_root: Path, executable: Path):
                 and projection["admission_inferred"] is False
                 and projection["retry_authorized"] is False, "FOUNDRY_SCOPE_DRIFT")
         require(cursor["records"] == len(record.events)
-                and len(timeline["events"]) == len(record.events),
+                and len(timeline["records"]) == len(record.events),
                 "EVENT_JOURNAL_GAP")
         receipts = {"prepare": prepare, "claim": claim, "finish": finish,
                     "reopened": reopened, "transfer": transfer}
@@ -259,7 +259,7 @@ def functional(root: Path, foundry_root: Path, executable: Path):
         historical_timeline = historical.timeline(limit=128)
     require(finished and replay["origin_attested"] is False and
             replay["effects_verified"] is False and
-            len(historical_timeline["events"]) == len(record.events),
+            len(historical_timeline["records"]) == len(record.events),
             "EVENT_RESTART_REPLAY_DRIFT")
     result = {
         "schema": "btse-r67-hosted-functional-trace/v1",
