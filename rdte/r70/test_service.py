@@ -216,7 +216,7 @@ class ServiceTests(unittest.TestCase):
             self.complete/"foundry-events.jsonl",self.unknown_journal)}
         paths=["/v1/tasks/complete/status","/v1/tasks/unknown/status"]*4
         with ThreadPoolExecutor(max_workers=4) as pool:
-            outcomes=list(pool.map(self.unknown_request,paths))
+            outcomes=list(pool.map(self.request,paths))
         self.assertTrue(all(status==200 for status,_,_ in outcomes))
         self.assertEqual({doc["task_state"] for _,doc,_ in outcomes},{"VERIFIED","UNKNOWN"})
         after={str(Path(p)):Path(p).read_bytes() for p in before}
