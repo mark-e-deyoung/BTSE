@@ -50,6 +50,10 @@ jobs:
           assert p['origin_attested'] is False and p['admission_inferred'] is False
           assert p['effects_verified'] is False and p['retry_authorized'] is False
           assert len(report['receipt_hashes'])==3
+          for item in p['streams']:
+              lines=(root/(item['component']+'.jsonl')).read_text().splitlines()
+              assert len(lines)==item['last_sequence'] and all(lines)
+              assert [json.loads(row)['sequence'] for row in lines]==list(range(1,len(lines)+1))
           assert any('"event":"worker_heartbeat"' in s for s in (root/'runtime.jsonl').read_text().splitlines())
           assert any('"event":"observer_heartbeat"' in s for s in (root/'executor.jsonl').read_text().splitlines())
           print('SHARED_FOUNDRY_CAUSAL_TRACE_HOSTED_ONLY_PASS')
