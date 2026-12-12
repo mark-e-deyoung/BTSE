@@ -170,11 +170,15 @@ def params(ti, save: Path, seeding: bool):
 
 
 def run_loopback(root: Path, files: list[tuple[str, bytes]],
-                 *, budget_bytes: int = MAX_BYTES, on_progress=None) -> dict:
+                 *, budget_bytes: int = MAX_BYTES, on_progress=None,
+                 fixture_upload_limit: int | None = None) -> dict:
     expected, raw, ti = manifest(files)
     # This gate is BEFORE any session or network connection is created.
     require(type(budget_bytes) is int and 0 < budget_bytes <= MAX_BYTES and
             budget_bytes >= len(raw), "TRANSFER_BUDGET_REFUSED")
+    require(fixture_upload_limit is None or
+            (type(fixture_upload_limit) is int and 16*1024 <= fixture_upload_limit <= 256*1024),
+            "FIXTURE_RATE_BUDGET_REFUSED")
     root = Path(root)
     require(root.is_dir() and not root.is_symlink(), "OWNED_ROOT_REFUSED")
     seedpath = root / "seed"
@@ -185,7 +189,10 @@ def run_loopback(root: Path, files: list[tuple[str, bytes]],
         p.write_bytes(data)
     downpath = root / "download"
     downpath.mkdir(mode=0o700)
-    seed = lt.session(SESSION)
+    seeder_settings = dict(SESSION)
+    if fixture_upload_limit is not None:
+        seeder_settings["upload_rate_limit"] = fixture_upload_limit
+    seed = lt.session(seeder_settings)
     downloader = lt.session(SESSION)
     sh = None
     h = None
