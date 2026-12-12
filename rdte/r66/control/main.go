@@ -15,6 +15,7 @@ import (
  "os"
  "path/filepath"
  "strings"
+ "syscall"
  task "../../r26/task"
 )
 const schema="btse-r66-hosted-journal-bridge/v1"
@@ -136,6 +137,17 @@ func verifyStage(root string,m manifest)([]byte,error){
  }
  return all,nil
 }
+func lockState(dir string)(func(),error){
+    real,err:=filepath.EvalSymlinks(dir)
+    if err!=nil||real!=filepath.Clean(dir){return nil,refused}
+    lockPath:=filepath.Join(dir,".btse-r66.lock")
+    fd,err:=syscall.Open(lockPath,syscall.O_CREAT|syscall.O_RDWR|syscall.O_CLOEXEC|syscall.O_NOFOLLOW,0600)
+    if err!=nil{return nil,refused}
+    if syscall.Flock(fd,syscall.LOCK_EX|syscall.LOCK_NB)!=nil{
+        syscall.Close(fd);return nil,refused
+    }
+    return func(){_ =syscall.Flock(fd,syscall.LOCK_UN);_ =syscall.Close(fd)},nil
+}
 func scope(m manifest,epoch uint64)task.Scope{
  return task.Scope{Subject:"R66-SYNTHETIC-OWNER",Target:m.InfoSHA1,
   Manifest:"sha256:"+m.InfoSHA256,Access:"generated-public-fixture",
@@ -148,6 +160,8 @@ func run(op,dir,manifestPath,stage,request string,epoch,attempt uint64)(response
    checkedDir(dir)!=nil||len(request)<1||len(request)>64||epoch==0{return r,refused}
  for _,c:=range request{if !((c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='-'||c=='_'){return r,refused}}
  m,planHash,err:=readManifest(manifestPath);if err!=nil{return r,err}
+ unlock,err:=lockState(dir);if err!=nil{return r,err}
+ defer unlock()
  spec:=task.Spec{Scope:scope(m,epoch),RequestID:request,PlanHash:planHash,HardBytes:m.TotalBytes}
  store,err:=task.Open(dir);if err!=nil{return r,err}
  switch op{
