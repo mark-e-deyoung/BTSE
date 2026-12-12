@@ -36,25 +36,26 @@ jobs:
           src=root/"synthetic.tar"; src.write_bytes(b"synthetic-only-r62:"+bytes(range(256))*4)
           digest=hashlib.sha256(src.read_bytes()).hexdigest()
           cmd=["go","run",".","--source",str(src),"--workspace",str(owned),
-               "--attempt","directgha62","--sha256",digest,"--max-bytes","4096"]
+               "--attempt","directgha62","--sha256",digest,"--manifest-sha256","c"*64,"--max-bytes","4096"]
           cwd="rdte/r62/ingress"
           first=subprocess.run(cmd,cwd=cwd,check=True,capture_output=True,text=True)
           receipt=json.loads(first.stdout)
           assert receipt["classification"]=="HOSTED_FIXTURE_ONLY"
           assert not any(receipt[k] for k in ("native_executed","provider_admitted","apply_authorized","idempotent"))
           assert receipt["sha256"]==digest and receipt["bytes"]==src.stat().st_size
+          assert receipt["manifest_sha256"]=="c"*64
           verify=subprocess.run(cmd+["--verify-only"],cwd=cwd,check=True,capture_output=True,text=True)
           reread=json.loads(verify.stdout)
           assert reread["idempotent"] is True and reread["bytes"]==receipt["bytes"]
           blob=(owned/"attempts"/"attempt-directgha62"/"blob.bin").read_bytes()
           assert blob==src.read_bytes()
           rejected=subprocess.run(["go","run",".","--source",str(src),"--workspace",str(owned),
-               "--attempt","directgha62","--sha256","f"*64],cwd=cwd,capture_output=True,text=True)
+               "--attempt","directgha62","--sha256","f"*64,"--manifest-sha256","c"*64],cwd=cwd,capture_output=True,text=True)
           assert rejected.returncode!=0 and "RECEIPT_BINDING_REFUSED" in rejected.stderr
           evidence=pathlib.Path("evidence/ingress")
           (evidence/"cli.json").write_text(json.dumps({
               "schema":"btse-r62-ingress-cli-check/v1",
-              "source_sha256":digest,"bytes":len(blob),
+              "source_sha256":digest,"bytes":len(blob),"manifest_sha256":"c"*64,
               "fixture_roundtrip":True,"separately_rehashed":True,
               "replay_readback":True,"incompatible_replay_refused":True,
               "native_executed":False,"admitted":False},sort_keys=True,indent=2)+"\n")
