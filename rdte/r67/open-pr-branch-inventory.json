@@ -9,7 +9,7 @@
   "source_query": "repo:mark-e-deyoung/BTSE is:open",
   "open_pr_count": 69,
   "rdte_branch_count": 59,
-  "rdte_branch_query_has_more": true,
+  "rdte_branch_query_has_more": false,
   "exact_pr_count": 14,
   "local_worktrees_inspected": false,
   "uninspected_pr_heads_unknown": true,
@@ -839,5 +839,8 @@
     "rdte/upstream-dht-passive-reconnaissance-20261205",
     "rdte/upstream-dht-wireguard-20261205"
   ],
-  "reconciliation": "R67 isolation from R66; preserve all branch/review lineage; promote only after exact-head test and owner approval; no missing release authority inferred"
+  "reconciliation": "R67 isolation from R66; preserve all branch/review lineage; promote only after exact-head test and owner approval; no missing release authority inferred",
+  "rdte_branch_query_pages": 2,
+  "rdte_branch_inventory_complete": true,
+  "rdte_branch_orphans_not_inferred_without_all_pr_refs": true
 }
