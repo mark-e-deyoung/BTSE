@@ -1,0 +1,93 @@
+name: R62 direct-public-GHA bounded ingress and provider witness
+on:
+  pull_request:
+    types: [opened, synchronize]
+    paths:
+      - 'rdte/r62/**'
+      - '.github/workflows/r62-direct-public-gha.yml'
+permissions:
+  contents: read
+jobs:
+  digest-bound-ingress:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r62-direct-gha-ingress-provider-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Go executable, race and refusal qualification
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/ingress
+          git rev-parse HEAD > evidence/ingress/source.txt
+          go version | tee evidence/ingress/runtime.txt
+          (cd rdte/r62/ingress && GOTOOLCHAIN=local go test -race -v -count=1 ./...) 2>&1 | tee evidence/ingress/unit.txt
+      - name: Independent CLI byte-for-byte witness and negative attempt
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib,json,pathlib,subprocess,tempfile
+          root=pathlib.Path(tempfile.mkdtemp(prefix="r62-ingress-"))
+          owned=root/"owned"; owned.mkdir()
+          src=root/"synthetic.tar"; src.write_bytes(b"synthetic-only-r62:"+bytes(range(256))*4)
+          digest=hashlib.sha256(src.read_bytes()).hexdigest()
+          cmd=["go","run",".","--source",str(src),"--workspace",str(owned),
+               "--attempt","directgha62","--sha256",digest,"--max-bytes","4096"]
+          cwd="rdte/r62/ingress"
+          first=subprocess.run(cmd,cwd=cwd,check=True,capture_output=True,text=True)
+          receipt=json.loads(first.stdout)
+          assert receipt["classification"]=="HOSTED_FIXTURE_ONLY"
+          assert not any(receipt[k] for k in ("native_executed","provider_admitted","apply_authorized","idempotent"))
+          assert receipt["sha256"]==digest and receipt["bytes"]==src.stat().st_size
+          verify=subprocess.run(cmd+["--verify-only"],cwd=cwd,check=True,capture_output=True,text=True)
+          reread=json.loads(verify.stdout)
+          assert reread["idempotent"] is True and reread["bytes"]==receipt["bytes"]
+          blob=(owned/"attempts"/"attempt-directgha62"/"blob.bin").read_bytes()
+          assert blob==src.read_bytes()
+          rejected=subprocess.run(["go","run",".","--source",str(src),"--workspace",str(owned),
+               "--attempt","directgha62","--sha256","f"*64],cwd=cwd,capture_output=True,text=True)
+          assert rejected.returncode!=0 and "RECEIPT_BINDING_REFUSED" in rejected.stderr
+          evidence=pathlib.Path("evidence/ingress")
+          (evidence/"cli.json").write_text(json.dumps({
+              "schema":"btse-r62-ingress-cli-check/v1",
+              "source_sha256":digest,"bytes":len(blob),
+              "fixture_roundtrip":True,"separately_rehashed":True,
+              "replay_readback":True,"incompatible_replay_refused":True,
+              "native_executed":False,"admitted":False},sort_keys=True,indent=2)+"\n")
+          (evidence/"scope.txt").write_text("PUBLIC_HOSTED_FIXTURE_ONLY; local byte transport; no TrueNAS guest, no actual provider registration or authority\n")
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r62-ingress-direct-public-gha
+          path: evidence/ingress/
+          retention-days: 7
+
+  provider-observation:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r62-direct-gha-ingress-provider-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Actual synthetic loopback socket observation and fault injection
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/provider
+          git rev-parse HEAD > evidence/provider/source.txt
+          python3 --version | tee evidence/provider/runtime.txt
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v rdte/r62/test_provider_witness.py 2>&1 | tee evidence/provider/unit.txt
+          printf 'PUBLIC_HOSTED_MODEL_ONLY; no native WebSocket/DDP, mutations, guest, credentials, site traffic, registration, HLIB, gateway or admission\n' > evidence/provider/scope.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r62-provider-direct-public-gha
+          path: evidence/provider/
+          retention-days: 7
