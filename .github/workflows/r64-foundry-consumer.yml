@@ -1,0 +1,102 @@
+name: R64 BTSE canonical Foundry consumer and adversarial trace DOE
+on:
+  pull_request:
+    types: [opened, synchronize]
+    paths:
+      - 'rdte/r64/**'
+      - '.github/workflows/r64-foundry-consumer.yml'
+permissions:
+  contents: read
+jobs:
+  actual-hosted-causal-journey:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r64-foundry-shared-trace-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: SemperSupra/truenas-app-foundry
+          ref: e9bdcb8daa5317aa582361f07d15c219c0bb15b5
+          path: foundry-upstream
+          persist-credentials: false
+      - name: Pinned canonical producer/receiver + actual Go and loopback RPC
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C foundry-upstream rev-parse HEAD)" = e9bdcb8daa5317aa582361f07d15c219c0bb15b5
+          mkdir -p evidence/journey
+          git rev-parse HEAD > evidence/journey/source.txt
+          git -C foundry-upstream rev-parse HEAD > evidence/journey/foundry-source.txt
+          python3 --version | tee evidence/journey/python.txt
+          go version | tee evidence/journey/go.txt
+          export PYTHONDONTWRITEBYTECODE=1 GOTOOLCHAIN=local
+          export PYTHONPATH="$PWD"
+          export BTSE_R64_EVIDENCE_DIR="$PWD/evidence/journey"
+          python3 rdte/r64/test_foundry_bridge.py --foundry-root "$PWD/foundry-upstream" 2>&1 | tee evidence/journey/tests.txt
+          python3 - <<'PY'
+          import json, pathlib
+          root=pathlib.Path('evidence/journey')
+          report=json.loads((root/'trace.json').read_text())
+          p=report['foundry_projection']
+          assert report['classification']=='HOSTED_SHARED_FOUNDRY_TRACE_NOT_NATIVE'
+          assert not any(report[k] for k in ('native_admission','native_verified','operator_effect_authorized'))
+          assert [x['component'] for x in p['streams']]==['admission','executor','runtime','reconciler']
+          assert all(x['continuity']=='CONTIGUOUS' for x in p['streams'])
+          assert all(x['execution_outcome']=='completed' for x in p['streams'])
+          assert p['origin_attested'] is False and p['admission_inferred'] is False
+          assert p['effects_verified'] is False and p['retry_authorized'] is False
+          assert len(report['receipt_hashes'])==3
+          for item in p['streams']:
+              lines=(root/(item['component']+'.jsonl')).read_text().splitlines()
+              assert len(lines)==item['last_sequence'] and all(lines)
+              assert [json.loads(row)['sequence'] for row in lines]==list(range(1,len(lines)+1))
+          assert any('"event":"worker_heartbeat"' in s for s in (root/'runtime.jsonl').read_text().splitlines())
+          assert any('"event":"observer_heartbeat"' in s for s in (root/'executor.jsonl').read_text().splitlines())
+          print('SHARED_FOUNDRY_CAUSAL_TRACE_HOSTED_ONLY_PASS')
+          PY
+          echo 'HOSTED_SYNTHETIC_ONLY; W3C-style shared Foundry producer/receiver; no native admission, guest, provider ingress or verified site effects' > evidence/journey/scope.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r64-actual-hosted-shared-foundry
+          path: evidence/journey/
+          retention-days: 7
+
+  replay-freshness-security-doe:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r64-foundry-shared-trace-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: SemperSupra/truenas-app-foundry
+          ref: e9bdcb8daa5317aa582361f07d15c219c0bb15b5
+          path: foundry-upstream
+          persist-credentials: false
+      - name: Independent stale/duplicate/reorder/loss/role/authority controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C foundry-upstream rev-parse HEAD)" = e9bdcb8daa5317aa582361f07d15c219c0bb15b5
+          mkdir -p evidence/negatives
+          git rev-parse HEAD > evidence/negatives/source.txt
+          git -C foundry-upstream rev-parse HEAD > evidence/negatives/foundry-source.txt
+          export PYTHONDONTWRITEBYTECODE=1
+          export PYTHONPATH="$PWD"
+          python3 rdte/r64/test_receiver_faults.py --foundry-root "$PWD/foundry-upstream" 2>&1 | tee evidence/negatives/normal.txt
+          python3 -O rdte/r64/test_receiver_faults.py --foundry-root "$PWD/foundry-upstream" 2>&1 | tee evidence/negatives/optimized.txt
+          echo 'PUBLIC_SYNTHETIC_FAULT_FIXTURES; no native claim, retry, secrets, private corpus, new controller or production state' > evidence/negatives/scope.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r64-foundry-receiver-negative-doe
+          path: evidence/negatives/
+          retention-days: 7
