@@ -186,6 +186,43 @@ class LifecycleTests(unittest.TestCase):
         self.assertNotEqual(ar['identity']['producer_id'], br['identity']['producer_id'])
         self.assertNotEqual(ar['last_event_sha256'], br['last_event_sha256'])
 
+    def test_long_held_admission_dispatch_and_reconciliation_still_heartbeat(self):
+        with self.writer(Settings(verbosity='error', heartbeat_ms=50, stall_after_ms=200)) as w:
+            w.transition('admission', 'queue-wait', 'HELD')
+            w.start_heartbeats()
+            time.sleep(.23)
+            w.transition('dispatch', 'bounded-wait', 'QUEUED')
+            time.sleep(.23)
+            w.transition('execution', 'run', 'RUNNING')
+            w.progress(1, 1)
+            w.transition('reconciliation', 'retention', 'RUNNING')
+            time.sleep(.23)
+            w.finish('HELD')
+        rows = self.records()
+        stages = {e['stage'] for e in rows if e['kind'] == 'heartbeat'}
+        self.assertTrue({'admission', 'dispatch', 'reconciliation'} <= stages)
+        self.assertTrue(all(e['state'] == 'ALIVE' for e in rows if e['kind'] == 'heartbeat'))
+        self.assertEqual(validate_stream(self.path)['terminal'], 'HELD')
+
+    def test_post_terminal_events_refused_before_mutation(self):
+        with self.writer() as w:
+            w.transition('admission', 'review', 'HELD')
+            w.finish('HELD')
+            before = self.path.read_bytes()
+            with self.assertRaisesRegex(EventRefusal, 'EVENT_AFTER_TERMINAL'):
+                w.heartbeat()
+            self.assertEqual(self.path.read_bytes(), before)
+        self.assertEqual(validate_stream(self.path)['terminal'], 'HELD')
+
+    def test_sampled_progress_does_not_create_spurious_stall(self):
+        pulses = [{'kind': 'heartbeat', 'elapsed_ms': 450,
+                   'detail': {'age_since_progress_ms': 40}}]
+        self.assertEqual(diagnose_live(pulses, 500, heartbeat_deadline_ms=150,
+                                       stall_after_ms=250), 'LIVE_AND_PROGRESSING')
+        pulses[0]['detail']['age_since_progress_ms'] = 320
+        self.assertEqual(diagnose_live(pulses, 500, heartbeat_deadline_ms=150,
+                                       stall_after_ms=250), 'LIVE_BUT_STALLED')
+
 
 if __name__ == '__main__':
     unittest.main()
