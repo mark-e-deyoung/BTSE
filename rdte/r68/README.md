@@ -5,36 +5,36 @@
 ## Existing authority
 
 Continue from **exact R67 stable checkpoint**
-\`225ce08a83024af4d7d2b3f806b39921fb8be60a\`,
+`225ce08a83024af4d7d2b3f806b39921fb8be60a`,
 which qualifies a real full local-peer 2,107,384-byte/129-piece BitTorrent
 transfer, existing Go R26 task.Store durable VERIFIED and original
 Foundry #352 event/journal source pin. R68 does **not** create another
 torrent protocol, scheduler, telemetry authority or native provider.
 
-The R26 state machine deliberately makes \`UNKNOWN\` sticky following
-\`RecoverExclusive\`: reopening a task after a worker crash is never
+The R26 state machine deliberately makes `UNKNOWN` sticky following
+`RecoverExclusive`: reopening a task after a worker crash is never
 implicitly allowed.
 
 ## Bounded successor experiment
 
 A disposable worker begins acquiring a generated three-file torrent from
-controlled loopback peers (only \`lo\`, empty network route). It emits an
+controlled loopback peers (only `lo`, empty network route). It emits an
 owned kill-point after actually observing one or two of 129 pieces.
 Its owning test sends SIGKILL and independently reopens the existing
-R26 journal: old attempt is \`UNKNOWN\`, no staged file exists, and old
-\`Claim\`/\`Finish\` refuse.
+R26 journal: old attempt is `UNKNOWN`, no staged file exists, and old
+`Claim`/`Finish` refuse.
 
 A **separate generated-only** fixture signer uses Go standard-library
 Ed25519 with an ephemeral private key never written to disk. It signs
 canonical, short-lived, exact attempt/manifest/retirement-bound bytes.
 The recovery consumer verifies exact signature, expiry, prior state,
 manifest, attempt, witness hash and absence of old staged output.
-Only then may it call the existing R66 \`prepare\` for the **deterministic
-new request ID** \`prior-r<attempt>\`. It never requeues the old \`UNKNOWN\`
+Only then may it call the existing R66 `prepare` for the **deterministic
+new request ID** `prior-r<attempt>`. It never requeues the old `UNKNOWN`
 task, claims the successor, executes any peer acquisition itself, or issues
 a native grant. Another explicit guarded call must claim the successor,
 and an independent verified full download can then reach its own
-new R26 \`VERIFIED\` state.
+new R26 `VERIFIED` state.
 
 This proves a control boundary for an **explicit new synthetic request**;
 it does *not* authenticate the witness's physical origin, adjudicate
@@ -54,20 +54,20 @@ of its own test key is never production trust.
    retirement bytes, residual stage; no unauthorized mutations. No
    external network required.
 
-CI: \`.github/workflows/r68-signed-successor.yml\`. Both jobs use
+CI: `.github/workflows/r68-signed-successor.yml`. Both jobs use
 read-only checkout, finite budgets and temporary generated-only evidence.
 No private source, user data or paid/private CI minutes.
 
 ## Read-only operator / automation status (independent batch)
 
-\`rdte/r68/status.py\` is a bounded **read-only projection** over a
-separately reopened R26 Go journal \`status\` receipt and the canonical
+`rdte/r68/status.py` is a bounded **read-only projection** over a
+separately reopened R26 Go journal `status` receipt and the canonical
 original Foundry #352 historical event journal. It requires an **external
 exact tail-anchor file**; it rejects a stale/tampered archive, foreign
 work/attempt or changed R26 task identity. A task-journal digest is checked
 before and after the two readbacks to detect observed concurrent drift;
 this is **not** a cross-system atomic transaction or a live authenticated
-API. Running R66 \`status\` may create/acquire its existing owner lock file,
+API. Running R66 `status` may create/acquire its existing owner lock file,
 but the task journal data and Foundry event custody are not mutated.
 
 This uses one canonical JSON status object for automation and agents; a

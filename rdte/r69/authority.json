@@ -1,0 +1,63 @@
+{
+  "schema": "btse-r69-reconciliation-anchor/v1",
+  "repository": "mark-e-deyoung/BTSE",
+  "classification": "PUBLIC_SOURCE_GRAPH_ONLY_NOT_RELEASE_AUTHORITY",
+  "baseline_main": "ba84388db44ef72b1ac987789c57784cd4b60ec3",
+  "last_qualified_hosted": "ad4f90d383abde57c835efeed2f6708fffef13df",
+  "stable_checkpoint": "checkpoint/r68-hosted-successor-and-status-20261212",
+  "prior_checkpoint": {
+    "name": "checkpoint/r67-hosted-functional-qualified-20261212",
+    "sha": "225ce08a83024af4d7d2b3f806b39921fb8be60a"
+  },
+  "critical_prs": [
+    {
+      "number": 53,
+      "head": "e86056aa3c24fb82e058fe91d0817ea96869210c"
+    },
+    {
+      "number": 65,
+      "head": "b0edbe250597100b1e94a0d92a6eeae02bbb539f",
+      "base": "main"
+    },
+    {
+      "number": 66,
+      "head": "c1d9679797282fd2723be6a9d890142cd251a9f0",
+      "base_pr": 65
+    },
+    {
+      "number": 67,
+      "head": "d225fc52e1a0fe77df387a02dfefbbd3d063daa9",
+      "base_pr": 66
+    },
+    {
+      "number": 68,
+      "head": "32a352b2db142e11f91f5579694e11c96f392cc9",
+      "base_pr": 53
+    },
+    {
+      "number": 69,
+      "head": "fc34b965751feb89770ec9971a6864f51d8e4567",
+      "base_pr": 68
+    },
+    {
+      "number": 70,
+      "head": "225ce08a83024af4d7d2b3f806b39921fb8be60a",
+      "base_pr": 69
+    },
+    {
+      "number": 71,
+      "head": "ad4f90d383abde57c835efeed2f6708fffef13df",
+      "base_pr": 70
+    }
+  ],
+  "native_request_987": "HELD",
+  "semantic_cpe_486": "RESEARCH_ONLY_NO_PROMOTION",
+  "external_credentials_used": false,
+  "fully_operational": false,
+  "production_ready": false,
+  "allow_merge_to_main": false,
+  "allow_close_pr": false,
+  "allow_delete_branch": false,
+  "worktrees_user_owned": "UNKNOWN_NOT_INSPECTED",
+  "minimum_prior_open_prs": 71
+}
