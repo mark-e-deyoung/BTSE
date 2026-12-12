@@ -1,0 +1,99 @@
+name: R69 public repo reconciliation and safe source-graph custody
+on:
+  pull_request:
+    types: [opened, synchronize]
+    paths:
+      - 'rdte/r69/**'
+      - '.github/workflows/r69-reconciliation.yml'
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+jobs:
+  public-live-census-and-ancestry:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r69-reconciliation-gates-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Capture current public PRs, public issue counts and remote branches read-only
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/live
+          git rev-parse HEAD > evidence/live/source.txt
+          git status --porcelain=v1 > evidence/live/checkout-clean.txt
+          test ! -s evidence/live/checkout-clean.txt
+          python3 -m rdte.r69.reconcile \
+            --capture \
+            --authority "$PWD/rdte/r69/authority.json" \
+            --snapshot "$PWD/evidence/live/public-snapshot.json" \
+            --out "$PWD/evidence/live/reconciliation.json" \
+            --text-out "$PWD/evidence/live/status.txt" \
+            --checkout "$PWD" \
+            2>&1 | tee evidence/live/verification.txt
+      - name: Independent output invariants and fail-closed no-release check
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, pathlib
+          root=pathlib.Path('evidence/live')
+          s=json.loads((root/'public-snapshot.json').read_text())
+          p=json.loads((root/'reconciliation.json').read_text())
+          lines=(root/'status.txt').read_text()
+          assert p['classification']=='PUBLIC_SOURCE_GRAPH_RECONCILED_NOT_RELEASE'
+          assert p['current_open_pr_count']>=71 and p['critical_exact_source_pins_passed']==8
+          assert p['current_branch_count']==len(s['branches'])
+          assert p['current_open_pr_count']==len(s['pull_requests'])
+          assert p['last_qualified_hosted_sha']=='ad4f90d383abde57c835efeed2f6708fffef13df'
+          assert p['native_admission']=='HELD'
+          assert p['hosted_checkout']['checkout_is_descendant'] is True
+          assert p['hosted_checkout']['user_machine_worktrees_inspected'] is False
+          assert p['hosted_checkout']['worktree_paths_retained'] is False
+          assert not any(p[k] for k in ('main_release_authorized','independently_qualified_native_effect','production_ready'))
+          assert all(not x['merge_to_main'] and not x['close_pr'] and not x['delete_branch'] for x in p['pr_dispositions'])
+          assert 'No merge, closure or branch deletion authorized' in lines
+          assert 'Local user worktrees: UNKNOWN' in lines
+          assert (root/'source.txt').read_text().strip()==p['hosted_checkout']['checkout_head_sha']
+          print('INDEPENDENT_LIVE_PUBLIC_PR_AND_BRANCH_RECONCILIATION_PASS')
+          PY
+          echo 'PUBLIC_GITHUB_METADATA_ONLY; no private data, native admission, worktree ownership inference, merge, closure or deletion' > evidence/live/scope.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r69-public-repo-census-and-reconciliation
+          path: evidence/live/
+          retention-days: 7
+
+  offline-adversarial-hygiene-controls:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r69-reconciliation-gates-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Exact source and offline synthetic negative-path qualification
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/negatives
+          git rev-parse HEAD > evidence/negatives/source.txt
+          python3 --version | tee evidence/negatives/python.txt
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v rdte.r69.test_reconcile 2>&1 | tee evidence/negatives/normal.txt
+          PYTHONDONTWRITEBYTECODE=1 python3 -O -m unittest -v rdte.r69.test_reconcile 2>&1 | tee evidence/negatives/optimized.txt
+          echo 'SYNTHETIC_OFFLINE_ONLY; no API credential, mutation, release/closure or worktree deletion' > evidence/negatives/scope.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r69-offline-reconciliation-refusal-tests
+          path: evidence/negatives/
+          retention-days: 7
