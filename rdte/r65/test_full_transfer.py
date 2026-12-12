@@ -171,7 +171,8 @@ def params(ti, save: Path, seeding: bool):
 
 def run_loopback(root: Path, files: list[tuple[str, bytes]],
                  *, budget_bytes: int = MAX_BYTES, on_progress=None,
-                 fixture_upload_limit: int | None = None) -> dict:
+                 fixture_upload_limit: int | None = None,
+                 fixture_piece_window: int | None = None) -> dict:
     expected, raw, ti = manifest(files)
     # This gate is BEFORE any session or network connection is created.
     require(type(budget_bytes) is int and 0 < budget_bytes <= MAX_BYTES and
@@ -179,6 +180,10 @@ def run_loopback(root: Path, files: list[tuple[str, bytes]],
     require(fixture_upload_limit is None or
             (type(fixture_upload_limit) is int and 16*1024 <= fixture_upload_limit <= 256*1024),
             "FIXTURE_RATE_BUDGET_REFUSED")
+    require(fixture_piece_window is None or
+            (type(fixture_piece_window) is int and
+             1 <= fixture_piece_window < ti.num_pieces()),
+            "FIXTURE_PIECE_WINDOW_REFUSED")
     root = Path(root)
     require(root.is_dir() and not root.is_symlink(), "OWNED_ROOT_REFUSED")
     seedpath = root / "seed"
@@ -205,7 +210,19 @@ def run_loopback(root: Path, files: list[tuple[str, bytes]],
         sh = seed.add_torrent(params(ti, seedpath, True))
         wait_until(lambda: sh.status().is_seeding and seed.listen_port() > 0,
                    "SEED_READINESS")
-        h = downloader.add_torrent(params(ti, downpath, False))
+        down_params = params(ti, downpath, False)
+        if fixture_piece_window is not None:
+            # Positive peer transfer in this fault-arm is restricted to the
+            # first N pieces, so an instantaneous fast loopback connection
+            # cannot silently complete the whole torrent before SIGKILL.
+            down_params.piece_priorities = [
+                7 if i < fixture_piece_window else 0 for i in range(ti.num_pieces())
+            ]
+        h = downloader.add_torrent(down_params)
+        if fixture_piece_window is not None:
+            wait_until(lambda: list(h.get_piece_priorities()) ==
+                       [7 if i < fixture_piece_window else 0 for i in range(ti.num_pieces())],
+                       "PIECE_WINDOW_BOUND")
         h.connect_peer(("127.0.0.1", seed.listen_port()))
         while True:
             status = h.status()
