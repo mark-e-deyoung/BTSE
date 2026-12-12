@@ -1,0 +1,21 @@
+# BTSE public engineering / agent entrypoint
+
+This is generated-only public RDT&E source, not native execution or product authority.
+Read the repository root README, the canonical SemperSupra Way of Working and the
+active [private BTSE controller #1](https://github.com/mark-e-deyoung/BTSE-private/issues/1)
+before development. DLE (Durable, Legible, Executable) is the authoritative work record.
+No private source, issue contents, credentials, site configuration, user data or
+real provider traffic in public GHA.
+
+BTSE owns targeted live reconnaissance and governed acquisition. BCE owns
+discovery/selection, Bitmagnet persistent metadata surveillance, HLIB identity,
+SupraGateway permitted egress, Foundry deployment and the shared native queue
+admission; do not build another control plane or permission service.
+
+**R65 functional local peer test:** `rdte/r65/README.md`. This branch is
+based on the R49 libtorrent metadata and BTSE task-runtime donor, independently
+of later R62–R64 observability branches; integration/reconciliation remains a
+separate exact-source candidate. Public GHA may execute isolated generated
+fixtures directly without Agent Dispatch. No source-only or hosted fixture
+evidence may be presented as native TrueNAS/production qualification.
+No merge, site mutation or release until separately authorized.
