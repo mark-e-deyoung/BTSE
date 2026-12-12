@@ -26,6 +26,8 @@ def main():
     def stop_after_native_piece(current: int, total: int):
         if current < 1:
             return
+        if current >= total:
+            raise RuntimeError("R66_PARTIAL_IN_FLIGHT_EVIDENCE_MISSING")
         # The file records a real read of libtorrent's piece availability
         # before this worker is deliberately terminated by its owning parent.
         with args.marker.open("x", encoding="utf-8") as file:
@@ -35,7 +37,8 @@ def main():
             os.fsync(file.fileno())
         while True:
             time.sleep(.2)
-    run_loopback(args.root,fixture_files(),on_progress=stop_after_native_piece)
+    run_loopback(args.root,fixture_files(),on_progress=stop_after_native_piece,
+                 fixture_upload_limit=32*1024)
     raise RuntimeError("Kill-point unexpectedly returned normally")
 
 
