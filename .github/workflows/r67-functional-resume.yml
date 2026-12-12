@@ -1,0 +1,112 @@
+name: R67 integrated functional/Foundry custody and durable resume qualification
+on:
+  pull_request:
+    types: [opened, synchronize]
+    paths:
+      - 'rdte/r67/**'
+      - '.github/workflows/r67-functional-resume.yml'
+permissions:
+  contents: read
+jobs:
+  real-torrent-go-journal-and-foundry-events:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r67-functional-resume-convergence-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: SemperSupra/truenas-app-foundry
+          ref: add46309865bb630c5ab273fffe8a5576b89b615
+          path: foundry-source
+          persist-credentials: false
+      - name: Native libtorrent distro and isolated test namespace
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-libtorrent iproute2
+      - name: Build exact product donor and inspect source identities
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p bin evidence/integration
+          git rev-parse HEAD > evidence/integration/source.txt
+          git -C foundry-source rev-parse HEAD > evidence/integration/foundry-source.txt
+          test "$(cat evidence/integration/foundry-source.txt)" = add46309865bb630c5ab273fffe8a5576b89b615
+          go version | tee evidence/integration/runtime.txt
+          GO111MODULE=off GOPROXY=off GOSUMDB=off CGO_ENABLED=0 go build -trimpath -o bin/btse-r66-control ./rdte/r66/control
+      - name: Actual real 129-piece torrent through R26 and protected Foundry journal
+        shell: bash
+        run: |
+          set -euo pipefail
+          export BTSE_R66_GENERATED_ONLY=1
+          export BTSE_R67_BINARY="$PWD/bin/btse-r66-control"
+          export BTSE_R67_FOUNDRY="$PWD/foundry-source"
+          export BTSE_R67_EVIDENCE_DIR="$PWD/evidence/integration"
+          export PYTHONPATH="$PWD"
+          sudo --preserve-env=BTSE_R66_GENERATED_ONLY,BTSE_R67_BINARY,BTSE_R67_FOUNDRY,BTSE_R67_EVIDENCE_DIR,PYTHONPATH unshare --net bash -c '
+            set -euo pipefail
+            ip link set lo up
+            test "$(ip -o link show | wc -l)" -eq 1
+            test -z "$(ip route show)"
+            /usr/bin/python3 -m unittest -v rdte.r67.test_functional_trace
+          ' 2>&1 | tee evidence/integration/tests.txt
+          python3 - <<'PY'
+          import json, pathlib
+          p=pathlib.Path('evidence/integration/trace.json')
+          d=json.loads(p.read_text())
+          assert d['classification']=='HOSTED_R26_REAL_TRANSFER_AND_SHARED_FOUNDRY_CUSTODY_NOT_NATIVE'
+          assert d['verified_bytes']==2_107_384 and d['piece_count']==129
+          assert d['staged_sha256']=='96cbb5fd8b5f41ef241030923772c963b356c37e16cee41dc01f3de891d15caf'
+          assert d['task_terminal']=='VERIFIED' and d['native_progress_samples'] > 0
+          assert d['journal_cursor']['records']==d['event_count']
+          assert [x['component'] for x in d['foundry_live_projection']['streams']]==['admission','executor','runtime','reconciler']
+          assert not any(d[k] for k in ('origin_attested','native_admission','retry_authorized','hlib_grant_proven','gateway_egress_proven','production_ready'))
+          print('INTEGRATED_REAL_HOSTED_R26_FOUNDRY_CUSTODY_PASS')
+          PY
+          echo 'HOSTED_SYNTHETIC_ONLY: real libtorrent loopback, existing Go R26, canonical Foundry #352; no native grant/guest/egress/release' > evidence/integration/scope.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r67-real-functional-and-foundry-receipts
+          path: evidence/integration/
+          retention-days: 7
+
+  replay-retention-and-authority-negatives:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r67-functional-resume-convergence-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: SemperSupra/truenas-app-foundry
+          ref: add46309865bb630c5ab273fffe8a5576b89b615
+          path: foundry-source
+          persist-credentials: false
+      - name: Exact source and original durable journal/freshness negative tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/custody
+          git rev-parse HEAD > evidence/custody/source.txt
+          git -C foundry-source rev-parse HEAD > evidence/custody/foundry-source.txt
+          test "$(cat evidence/custody/foundry-source.txt)" = add46309865bb630c5ab273fffe8a5576b89b615
+          export BTSE_R67_FOUNDRY="$PWD/foundry-source"
+          export PYTHONPATH="$PWD"
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v rdte.r67.test_custody 2>&1 | tee evidence/custody/normal.txt
+          PYTHONDONTWRITEBYTECODE=1 python3 -O -m unittest -v rdte.r67.test_custody 2>&1 | tee evidence/custody/optimized.txt
+          echo 'HOSTED_SOURCE_ONLY: replay never refreshes liveness, no origin/authority/effect proven, no native work' > evidence/custody/scope.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r67-foundry-durable-replay-negatives
+          path: evidence/custody/
+          retention-days: 7
