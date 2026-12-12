@@ -1,0 +1,66 @@
+name: R73 broker receipt-time differential and task regression
+on:
+  pull_request:
+    types: [opened, synchronize]
+    paths:
+      - 'rdte/r26/task/external_grant.go'
+      - 'rdte/r26/task/r73_receipt_freshness_test.go'
+      - '.github/workflows/r73-broker-receipt.yml'
+permissions:
+  contents: read
+jobs:
+  predecessor-red:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r73-broker-receipt-freshness-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Reproduce predecessor late-positive failures
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/red
+          git rev-parse HEAD > evidence/red/source.txt
+          git show 962530ce6bd9dcd31d0c3dbb8ad24388ede33ef3:rdte/r26/task/external_grant.go > rdte/r26/task/external_grant.go
+          git hash-object rdte/r26/task/external_grant.go > evidence/red/predecessor-blob.txt
+          set +e
+          GO111MODULE=off GOPROXY=off GOSUMDB=off go test -v ./rdte/r26/task -run 'TestR73ReceiptTimeRefusals|TestR73RealDeadlineLatePositiveRefused' > evidence/red/tests.txt 2>&1
+          rc=$?
+          set -e
+          cat evidence/red/tests.txt
+          test "$rc" = 1
+          grep -q 'R73_LATE_AUTHORITY_ACCEPTED credential/expires-in-call' evidence/red/tests.txt
+          grep -q 'R73_LATE_AUTHORITY_ACCEPTED grant/expires-in-call' evidence/red/tests.txt
+          grep -q 'R73_LATE_AUTHORITY_ACCEPTED real deadline' evidence/red/tests.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r73-predecessor-red
+          path: evidence/red/
+          retention-days: 7
+  candidate-regression:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r73-broker-receipt-freshness-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Full existing task suite with race detector and repeated receipt controls
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/green
+          git rev-parse HEAD > evidence/green/source.txt
+          export GO111MODULE=off GOPROXY=off GOSUMDB=off
+          go test -race -v ./rdte/r26/task 2>&1 | tee evidence/green/full.txt
+          go test -race -count=5 -v ./rdte/r26/task -run '^TestR73' 2>&1 | tee evidence/green/repeated.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r73-candidate-race
+          path: evidence/green/
+          retention-days: 7
