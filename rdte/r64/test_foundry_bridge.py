@@ -103,7 +103,7 @@ class BridgeTests(unittest.TestCase):
         streams = trace["streams"]
         self.assertEqual(len(streams), 4)
         self.assertEqual([s["component"] for s in streams],
-                         ["control", "executor", "runtime", "reconciler"])
+                         ["admission", "executor", "runtime", "reconciler"])
         self.assertTrue(all(s["continuity"] == "CONTIGUOUS" and
                             s["execution_outcome"] == "completed" for s in streams))
         self.assertIsNone(streams[0]["heartbeat_age_ns"])
