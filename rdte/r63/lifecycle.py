@@ -98,8 +98,12 @@ def checked_identity(identity: dict) -> dict:
 class EventStream:
     """One writer for one producer and attempt; no global in-process registry."""
 
-    def __init__(self, path: Path, identity: dict, config: Settings = Settings()):
+    def __init__(self, path: Path, identity: dict, config: Settings = Settings(),
+                 parent_event_sha256: str = GENESIS):
         self.identity = checked_identity(identity)
+        need(type(parent_event_sha256) is str and SHA.fullmatch(parent_event_sha256) is not None,
+             'PARENT_EVENT_REFUSED')
+        self.parent_event_sha256 = parent_event_sha256
         self.config = config.checked()
         path = Path(path)
         need(path.is_absolute() and not path.is_symlink(), 'EVENT_PATH_REFUSED')
@@ -156,6 +160,7 @@ class EventStream:
                 'config_revision': self._revisions,
                 'heartbeat_interval_ms': self.config.heartbeat_ms,
                 'previous_sha256': self._prior,
+                'parent_event_sha256': self.parent_event_sha256,
                 'detail': detail or {},
             }
             event['event_sha256'] = hashlib.sha256(self._prior.encode('ascii') + canonical(event)).hexdigest()
@@ -294,6 +299,7 @@ def validate_stream(path: Path) -> dict[str, Any]:
     prior = GENESIS
     count = 0
     identity = None
+    parent_event_sha256 = None
     last_stage = -1
     last_elapsed = -1
     last_hb_elapsed = None
@@ -310,7 +316,12 @@ def validate_stream(path: Path) -> dict[str, Any]:
             checked_identity(frozen)
             if identity is None:
                 identity = frozen
+                parent_event_sha256 = row.get('parent_event_sha256')
+                need(type(parent_event_sha256) is str and
+                     SHA.fullmatch(parent_event_sha256) is not None, 'PARENT_EVENT_REFUSED')
             need(frozen == identity, 'TRACE_IDENTITY_DRIFT')
+            need(row.get('parent_event_sha256') == parent_event_sha256,
+                 'PARENT_EVENT_DRIFT')
             need(row.get('scope') == 'HOSTED_FIXTURE_ONLY' and
                  row.get('native_authority') == 'NOT_ADMITTED', 'AUTHORITY_SPOOF_REFUSED')
             need(type(row.get('sequence')) is int and row['sequence'] == count + 1 and
@@ -353,6 +364,7 @@ def validate_stream(path: Path) -> dict[str, Any]:
         'schema': 'btse-lro-validation/v1',
         'classification': 'HOSTED_TRACE_CONSISTENT_NOT_NATIVE',
         'identity': identity,
+        'parent_event_sha256': parent_event_sha256,
         'events': count,
         'last_event_sha256': prior,
         'terminal': terminal,
