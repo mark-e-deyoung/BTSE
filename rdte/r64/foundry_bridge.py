@@ -37,7 +37,7 @@ POLICY = {
     "heartbeat_detail": "detailed",
     "stale_after_s": 3,
 }
-ROLES = (("control", "control"), ("executor", "observer"),
+ROLES = (("admission", "control"), ("executor", "observer"),
          ("runtime", "worker"), ("reconciler", "validator"))
 
 
