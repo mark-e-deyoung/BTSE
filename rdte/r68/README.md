@@ -58,6 +58,32 @@ CI: \`.github/workflows/r68-signed-successor.yml\`. Both jobs use
 read-only checkout, finite budgets and temporary generated-only evidence.
 No private source, user data or paid/private CI minutes.
 
+## Read-only operator / automation status (independent batch)
+
+\`rdte/r68/status.py\` is a bounded **read-only projection** over a
+separately reopened R26 Go journal \`status\` receipt and the canonical
+original Foundry #352 historical event journal. It requires an **external
+exact tail-anchor file**; it rejects a stale/tampered archive, foreign
+work/attempt or changed R26 task identity. A task-journal digest is checked
+before and after the two readbacks to detect observed concurrent drift;
+this is **not** a cross-system atomic transaction or a live authenticated
+API. Running R66 \`status\` may create/acquire its existing owner lock file,
+but the task journal data and Foundry event custody are not mutated.
+
+This uses one canonical JSON status object for automation and agents; a
+text projection uses the same fields for terminal users, with stable typed
+states and conservative UNKNOWN/suspect outcomes. Historical/replayed
+worker heartbeats are **not fresh worker health**, regardless of whether
+the old worker reported completion. No authorization or retry decision
+can come from this view. The third independent public GHA job runs
+normal and optimized coverage of UNKNOWN, source/anchor tamper,
+wrong request/attempt, origin drift, deterministic JSON/text parity,
+and no task/event-journal mutations.
+
+**Not yet qualified:** authenticated live API/MCP, WebUI/browser/a11y,
+EN/DE/TH projection parity, cross-system transactional snapshots and
+native TrueNAS effect status. These remain explicit acceptance work.
+
 ## Still HELD
 
 True HLIB signed/authenticated policy binding, actual independent
