@@ -14,8 +14,12 @@ def main():
     p.add_argument("--task", choices=tuple(MODES), required=True)
     p.add_argument("--heartbeat", type=int, required=True)
     p.add_argument("--log-level", required=True)
+    p.add_argument("--lease-fd",type=int,default=None)
     a = p.parse_args()
     gate(a.root, a.source)
+    if a.lease_fd is not None:
+        from rdte.r75.custody import validate_lease
+        validate_lease(a.root.parent.parent,a.lease_fd)
     ev, _, _ = upstream(a.foundry)
     ctx = identities(a.task, ATTEMPT, ev, source_sha=a.source)[2]
     emitter = ev.Emitter(ctx, policy(a.heartbeat, a.log_level),
