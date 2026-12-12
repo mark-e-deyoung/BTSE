@@ -168,5 +168,41 @@ class FunctionalTaskJournal(unittest.TestCase):
         self.assertEqual(self.go("status")["state"], "UNKNOWN")
 
 
+    def test_persisted_journal_tamper_refused_without_recovery_or_retry(self):
+        self.go("prepare")
+        path = self.state / "tasks.json"
+        original = path.read_bytes()
+        doc = json.loads(original)
+        self.assertEqual(len(doc["Snapshot"]["Jobs"]),1)
+        key = next(iter(doc["Snapshot"]["Jobs"]))
+        doc["Snapshot"]["Jobs"][key]["State"] = "VERIFIED"
+        corrupted = json.dumps(doc, sort_keys=True).encode()+b"\n"
+        self.assertNotEqual(corrupted, original)
+        path.write_bytes(corrupted)
+        self.go("status", success=False)
+        self.go("recover-exclusive", success=False)
+        self.go("claim", success=False)
+        self.assertEqual(path.read_bytes(),corrupted)
+        self.assertFalse((self.work/"staging").exists())
+
+    def test_stage_symlink_is_not_accepted_as_verified_data(self):
+        self.go("prepare")
+        claimed = self.go("claim")
+        stage = self.work / "staging" / "generated"
+        stage.mkdir(parents=True)
+        for name, data in self.files:
+            target = stage / name
+            target.parent.mkdir(parents=True,exist_ok=True)
+            target.write_bytes(data)
+        link = stage / self.files[-1][0]
+        safe_external = self.root / "outside.bin"
+        safe_external.write_bytes(link.read_bytes())
+        link.unlink()
+        link.symlink_to(safe_external)
+        self.go("finish", attempt=claimed["attempt"], success=False)
+        self.assertEqual(self.go("status")["state"],"RUNNING")
+        self.assertEqual(safe_external.read_bytes(),self.files[-1][1])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
