@@ -23,7 +23,7 @@ REPO = "mark-e-deyoung/BTSE"
 API = "https://api.github.com"
 SHA = re.compile(r"^[0-9a-f]{40}$")
 REF = re.compile(r"^[A-Za-z0-9._/-]{1,160}$")
-MAX_RESPONSE = 2 * 1024 * 1024
+MAX_RESPONSE = 4 * 1024 * 1024
 MAX_SNAPSHOT = 1024 * 1024
 MAX_PAGES = 6
 
@@ -49,10 +49,10 @@ def unique(pairs):
     return result
 
 
-def decode(raw: bytes):
+def decode(raw: bytes, max_bytes: int = MAX_SNAPSHOT):
     def bad_constant(_):
         raise Refusal("NONFINITE_JSON")
-    require(0 < len(raw) <= MAX_SNAPSHOT, "JSON_SIZE_REFUSED")
+    require(0 < len(raw) <= max_bytes <= MAX_RESPONSE, "JSON_SIZE_REFUSED")
     try:
         return json.loads(raw, object_pairs_hook=unique, parse_constant=bad_constant)
     except (ValueError, UnicodeError, RecursionError) as error:
@@ -96,7 +96,7 @@ def fetch(path: str, token: str):
     except (OSError, urllib.error.HTTPError) as error:
         raise Refusal("GITHUB_FETCH_UNAVAILABLE") from error
     require(len(raw) <= MAX_RESPONSE, "GITHUB_RESPONSE_BUDGET")
-    return decode(raw)
+    return decode(raw, MAX_RESPONSE)
 
 
 def pages(kind: str, token: str):
