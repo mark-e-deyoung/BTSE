@@ -12,6 +12,10 @@ discovery/selection, Bitmagnet persistent metadata surveillance, HLIB identity,
 SupraGateway permitted egress, Foundry deployment and the shared native queue
 admission; do not build another control plane or permission service.
 
+**R66 durable task + actual libtorrent worker crash tests:** `rdte/r66/README.md`.
+Synthetic Go R26 state is one-writer and held by an owned Linux lock. Never
+mistake its fixture epoch for HLIB, a provider claim or native authority.
+
 **R65 functional local peer test:** `rdte/r65/README.md`. This branch is
 based on the R49 libtorrent metadata and BTSE task-runtime donor, independently
 of later R62–R64 observability branches; integration/reconciliation remains a
