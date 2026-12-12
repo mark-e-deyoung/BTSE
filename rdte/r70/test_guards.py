@@ -17,7 +17,16 @@ import unittest
 from rdte.r70.service import (
     Diagnostics, Refused, TASKS_SCHEMA, create_server, private_root, read_config,
 )
-from rdte.r70.test_service import UnixConnection
+import http.client
+
+class UnixConnection(http.client.HTTPConnection):
+    def __init__(self,path,timeout=3):
+        super().__init__("localhost",timeout=timeout)
+        self.path=path
+    def connect(self):
+        self.sock=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
+        self.sock.settimeout(self.timeout)
+        self.sock.connect(str(self.path))
 
 CONTROL=os.environ.get("BTSE_R70_CONTROL","")
 FOUNDRY=os.environ.get("BTSE_R70_FOUNDRY","")
