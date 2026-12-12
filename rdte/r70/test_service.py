@@ -54,7 +54,7 @@ class ServiceTests(unittest.TestCase):
         os.chmod(self.root,0o700)
         self.token=secrets.token_hex(32)
         self.complete=self.root/"real-complete"
-        self.complete.mkdir()
+        self.complete.mkdir(mode=0o700)
         completed=functional(self.complete,self.foundry,self.control)
         self.assertEqual(completed["task_terminal"],"VERIFIED")
         self.assertEqual(completed["verified_bytes"],2_107_384)
@@ -70,7 +70,7 @@ class ServiceTests(unittest.TestCase):
             "anchor":str(anchor1),
         }
         self.unknown=self.root/"old-unknown"
-        self.unknown.mkdir()
+        self.unknown.mkdir(mode=0o700)
         (self.unknown/"state").mkdir()
         (self.unknown/"unused").mkdir()
         files=fixture_files()
