@@ -7,27 +7,27 @@ release order, native admission receipt or private worktree inspection.
 ## Exact last accepted state on entry
 
 - Stable R68 source checkpoint
-  \`checkpoint/r68-hosted-successor-and-status-20261212\` =
-  \`ad4f90d383abde57c835efeed2f6708fffef13df\`.
+  `checkpoint/r68-hosted-successor-and-status-20261212` =
+  `ad4f90d383abde57c835efeed2f6708fffef13df`.
   [R68 PR #71](https://github.com/mark-e-deyoung/BTSE/pull/71)
   remains **DRAFT, OPEN, UNMERGED**.
-- Previous R67 \`225ce08a83024af4d7d2b3f806b39921fb8be60a\`,
-  R66 \`fc34b965751feb89770ec9971a6864f51d8e4567\`,
-  R65 \`32a352b2db142e11f91f5579694e11c96f392cc9\`.
+- Previous R67 `225ce08a83024af4d7d2b3f806b39921fb8be60a`,
+  R66 `fc34b965751feb89770ec9971a6864f51d8e4567`,
+  R65 `32a352b2db142e11f91f5579694e11c96f392cc9`.
   Functional lineage is documented in its own hosted GHA/source receipts.
 - Separate hosted source donor path R62
-  \`b0edbe250597100b1e94a0d92a6eeae02bbb539f\`
-  → R63 \`c1d9679797282fd2723be6a9d890142cd251a9f0\`
-  → R64 \`d225fc52e1a0fe77df387a02dfefbbd3d063daa9\`.
+  `b0edbe250597100b1e94a0d92a6eeae02bbb539f`
+  → R63 `c1d9679797282fd2723be6a9d890142cd251a9f0`
+  → R64 `d225fc52e1a0fe77df387a02dfefbbd3d063daa9`.
   These are **not** to be indiscriminately merged onto the functional
   lineage; Foundry canonical producer/receiver/journal is already imported
   and blob-pinned in R67.
-- Public \`main\` source
-  \`ba84388db44ef72b1ac987789c57784cd4b60ec3\`,
+- Public `main` source
+  `ba84388db44ef72b1ac987789c57784cd4b60ec3`,
   with no accepted product release. No current live native BTSE admission
   or independent TrueNAS runtime/retirement proof.
-- On entry: **71 public open PRs**, 60 \`rdte/\` branch names,
-  two \`checkpoint/\` branch names, no \`integration/\` branches.
+- On entry: **71 public open PRs**, 60 `rdte/` branch names,
+  two `checkpoint/` branch names, no `integration/` branches.
   This was a tool-observed finite snapshot, not a local worktree census.
   New PR/branches will change those counts and must be captured afresh.
 
@@ -45,9 +45,9 @@ release order, native admission receipt or private worktree inspection.
 | CPE semantics | Existing research intake #486 | Candidate mapping; no new concept ID or policy |
 | Release/main | Exact main SHA; no accepted native effect or HLIB grant | HOLD / do not merge to main |
 
-The \`rdte/r69/reconcile.py\` validator and
-\`rdte/r69/authority.json\` provide a
-\`Durable–Legible–Executable\` machine check with explicit refusal codes.
+The `rdte/r69/reconcile.py` validator and
+`rdte/r69/authority.json` provide a
+`Durable–Legible–Executable` machine check with explicit refusal codes.
 A **source SHA/name** and **trusted, independently admitted authority** are
 not interchangeable. Job runner telemetry proves neither private local
 worktree cleanliness nor actual product release.
