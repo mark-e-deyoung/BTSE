@@ -20,6 +20,7 @@ from rdte.r67.functional_trace import identities, upstream
 
 SCHEMA="btse-r68-hosted-operator-status/v1"
 MAX_BYTES=16384
+MAX_JOURNAL_BYTES=1024*1024 # bounded original Foundry #352 historical corpus
 
 
 class Refused(ValueError):
@@ -31,10 +32,10 @@ def require(ok,code):
         raise Refused(code)
 
 
-def owned_regular(path: Path):
+def owned_regular(path: Path,max_bytes: int=MAX_BYTES):
     require(path.is_absolute() and not path.is_symlink() and path.is_file(), "SOURCE_NOT_REGULAR")
     st=path.stat()
-    require(0<st.st_size<=MAX_BYTES,"INPUT_BUDGET_REFUSED")
+    require(0<st.st_size<=max_bytes<=MAX_JOURNAL_BYTES,"INPUT_BUDGET_REFUSED")
     return path.read_bytes()
 
 
@@ -100,7 +101,7 @@ def snapshot(binary: Path,state: Path,manifest: Path,stage: Path,
     require(os.getenv("BTSE_R68_STATUS_VIEW")=="1","STATUS_VIEW_GUARD_REFUSED")
     task_path=state/"tasks.json"
     before_task=sha(owned_regular(task_path))
-    before_journal=sha(owned_regular(journal))
+    before_journal=sha(owned_regular(journal,MAX_JOURNAL_BYTES))
     external_anchor=load_anchor(anchor_file)
     ev,_,jo=upstream(foundry)
     contexts=identities(work,attempt_label,ev)
@@ -116,7 +117,7 @@ def snapshot(binary: Path,state: Path,manifest: Path,stage: Path,
             and report.get("admission_inferred") is False
             and report.get("retry_authorized") is False,"FOUNDRY_PROJECTION_SCOPE_REFUSED")
     require(sha(owned_regular(task_path))==before_task
-            and sha(owned_regular(journal))==before_journal,"SNAPSHOT_CONCURRENT_DRIFT")
+            and sha(owned_regular(journal,MAX_JOURNAL_BYTES))==before_journal,"SNAPSHOT_CONCURRENT_DRIFT")
     spans=report.get("streams")
     require(type(spans) is list and len(spans)==4,"TRACE_SPAN_SET_REFUSED")
     return {
