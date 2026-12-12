@@ -18,18 +18,22 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+          fetch-depth: 0
       - name: Confirm three independent predecessor counterexamples
         run: |
           set -euo pipefail
           mkdir -p evidence/red
           git rev-parse HEAD > evidence/red/source.txt
           git show b11736110a26436ceb509a783c7880b7344bde47:rdte/r70/service.py > rdte/r70/service.py
+          test "$(git hash-object rdte/r70/service.py)" = 3109a26b461d921a701df5dd6bbf4f6320be6683
+          git hash-object rdte/r70/service.py > evidence/red/predecessor-blob.txt
           for method in CustodyTests.test_dotdot_cannot_escape_owned_root CustodyTests.test_mandatory_observer_pulse_at_error_verbosity ActualUnixTests.test_duplicate_content_length_rejected; do
             name="${method##*.}"
             set +e
             python3 -m unittest -v "rdte.r71.test_ingress.$method" > "evidence/red/$name.txt" 2>&1
             rc=$?
             set -e
+            cat "evidence/red/$name.txt"
             test "$rc" = 1
             grep -q '^FAIL: ' "evidence/red/$name.txt"
             grep -q 'FAILED (failures=1)' "evidence/red/$name.txt"

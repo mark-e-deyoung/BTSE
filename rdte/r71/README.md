@@ -16,3 +16,9 @@ counterexamples must fail for their assertion (not setup), candidate seven
 tests must pass in normal and optimized Python. Original logs and exact source
 identity retained. Full R70 real functional integration remains a separate
 required follow-on; no checkpoint promotion until terminal evidence reviewed.
+
+First run 49017961087: candidate seven normal + seven optimized passed;
+predecessor lane failed before executing tests because shallow checkout omitted
+the exact predecessor object. Corrected checkout depth and asserted original
+blob identity; retained original failure. R70 full integration workflow is
+explicitly enabled for the R71 branch to qualify unchanged runtime behavior.
