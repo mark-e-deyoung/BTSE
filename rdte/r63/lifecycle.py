@@ -158,6 +158,7 @@ class EventStream:
                 'time_utc': datetime.now(timezone.utc).isoformat(timespec='milliseconds'),
                 'elapsed_ms': max(0, (now_ns - self._start_ns) // 1_000_000),
                 'scope': 'HOSTED_FIXTURE_ONLY', 'native_authority': 'NOT_ADMITTED',
+                'origin_role': 'observer',
                 'config_revision': self._revisions,
                 'heartbeat_interval_ms': self.config.heartbeat_ms,
                 'previous_sha256': self._prior,
@@ -185,7 +186,7 @@ class EventStream:
 
     def heartbeat(self):
         with self._lock:
-            return self._emit('heartbeat', 'info', 'LRO_ALIVE', state='ALIVE', detail={
+            return self._emit('heartbeat', 'info', 'OBSERVER_ALIVE', state='ALIVE', detail={
                 'age_since_progress_ms': max(0, (time.monotonic_ns() - self._last_progress_ns) // 1_000_000),
                 'heartbeat_ms': self.config.heartbeat_ms,
             })
@@ -324,7 +325,8 @@ def validate_stream(path: Path) -> dict[str, Any]:
             need(row.get('parent_event_sha256') == parent_event_sha256,
                  'PARENT_EVENT_DRIFT')
             need(row.get('scope') == 'HOSTED_FIXTURE_ONLY' and
-                 row.get('native_authority') == 'NOT_ADMITTED', 'AUTHORITY_SPOOF_REFUSED')
+                 row.get('native_authority') == 'NOT_ADMITTED' and
+                 row.get('origin_role') == 'observer', 'AUTHORITY_SPOOF_REFUSED')
             need(type(row.get('sequence')) is int and row['sequence'] == count + 1 and
                  row.get('event_id') == identity['producer_id'] + ':' + str(count + 1),
                  'EVENT_SEQUENCE_REFUSED')
