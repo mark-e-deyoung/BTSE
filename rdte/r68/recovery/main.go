@@ -128,22 +128,6 @@ func validateSignedDecision(decisionPath,signaturePath,keyPath,retirementPath,ma
     witness.PiecesObserved>=witness.TotalPieces{return d,witness,"",refused}
  return d,witness,sha(raw),nil
 }
-func controlledChild(binary,op,stateDir,manifestPath,stage,request string,epoch uint64)(priorStatus,error){
- var s priorStatus
- if !filepath.IsAbs(binary)||filepath.Base(binary)!="btse-r66-control"||!filepath.IsAbs(stateDir){return s,refused}
- st,e:=os.Lstat(binary);if e!=nil||!st.Mode().IsRegular()||st.Mode()&os.ModeSymlink!=0{return s,refused}
- cmd:=exec.Command(binary,"--op",op,"--state-dir",stateDir,
-  "--manifest",manifestPath,"--stage",stage,
-  "--request",request,"--epoch",fmt.Sprint(epoch))
- out,err:=cmd.Output()
- if err!=nil||len(out)>4096{return s,refused}
- dec:=json.NewDecoder(bytes.NewReader(out));dec.DisallowUnknownFields()
- if err:=dec.Decode(&s);err!=nil{return s,refused}
- // Existing R66 JSON has other documented metadata fields, so decode just
- // those fields into a separate limited shape below rather than allow unknown
- // fields at the child trust boundary (see explicit wrapper contract).
- return s,nil
-}
 func subprocess(binary,op,stateDir,manifestPath,stage,request string,epoch uint64)(priorStatus,error){
  var s priorStatus
  if !filepath.IsAbs(binary)||filepath.Base(binary)!="btse-r66-control"||!filepath.IsAbs(stateDir){return s,refused}
@@ -163,7 +147,11 @@ func subprocess(binary,op,stateDir,manifestPath,stage,request string,epoch uint6
   Classification string `json:"classification"`
   Operation string `json:"operation"`
  }
- if json.Unmarshal(out,&doc)!=nil||doc.Operation!=op||
+ decoder:=json.NewDecoder(bytes.NewReader(out))
+ if decoder.Decode(&doc)!=nil{return s,refused}
+ var trailing any
+ if decoder.Decode(&trailing)!=io.EOF{return s,refused}
+ if doc.Operation!=op||
     doc.Classification!="HOSTED_SYNTHETIC_TASK_JOURNAL_NOT_NATIVE"||
     !doc.SyntheticOnly||doc.AuthorityAdmitted||doc.NativeExecuted||doc.AutoRetryAuthorized{return s,refused}
  return priorStatus{State:doc.State,Attempt:doc.Attempt,
