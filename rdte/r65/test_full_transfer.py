@@ -225,9 +225,13 @@ def run_loopback(root: Path, files: list[tuple[str, bytes]],
             if now - start > WAIT_SECS:
                 raise Refused("TIMEOUT_FULL_PAYLOAD")
             time.sleep(.06)
-        require(seen_peer, "NO_LOCAL_PEER_WITNESSED")
-        require(int(h.status().total_payload_download) >= len(raw),
-                "NO_ACTUAL_PAYLOAD_TRANSFER")
+        down_bytes = int(h.status().total_payload_download)
+        seed_bytes = int(sh.status().total_payload_upload)
+        # A tiny loopback torrent may complete between polling intervals and
+        # disconnect immediately. Require TWO independent libtorrent session
+        # byte counters, rather than a sampled instantaneous peer count.
+        require(down_bytes >= len(raw) and seed_bytes >= len(raw),
+                "NO_BIDIRECTIONAL_PEER_PAYLOAD_EVIDENCE")
         # Independent filesystem readback, not a transfer-completion self report.
         for name, data in files:
             path = downpath / "generated" / name
@@ -251,11 +255,13 @@ def run_loopback(root: Path, files: list[tuple[str, bytes]],
             "file_count": staged["files"],
             "piece_count": staged["piece_count"],
             "verified_bytes": staged["verified_bytes"],
-            "downloaded_payload_bytes": int(h.status().total_payload_download),
+            "downloaded_payload_bytes": down_bytes,
+            "seed_uploaded_payload_bytes": seed_bytes,
             "staged_sha256": staged["sha256"],
             "all_piece_hashes_verified_independently": True,
             "all_file_hashes_verified_independently": True,
             "local_peer_witnessed": seen_peer,
+            "local_peer_transfer_witnessed_from_both_sessions": True,
             "events": events,
             "native_truenas_executed": False, "hlib_grant_proven": False,
             "gateway_egress_proven": False, "task_service_integrated": False,
@@ -275,7 +281,8 @@ class FullPayloadTests(unittest.TestCase):
     def test_complete_real_wire_loopback_multifile_staged(self):
         with tempfile.TemporaryDirectory(prefix="btse-r65-generated-") as tmp:
             report = run_loopback(Path(tmp), fixture_files())
-            self.assertTrue(report["local_peer_witnessed"])
+            self.assertTrue(report["local_peer_transfer_witnessed_from_both_sessions"])
+            self.assertGreaterEqual(report["seed_uploaded_payload_bytes"],report["verified_bytes"])
             self.assertEqual(report["file_count"], 3)
             self.assertGreater(report["piece_count"], 128)
             self.assertGreaterEqual(report["downloaded_payload_bytes"], report["verified_bytes"])
