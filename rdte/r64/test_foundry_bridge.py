@@ -126,7 +126,12 @@ class BridgeTests(unittest.TestCase):
             (root / "trace.json").write_text(
                 __import__("json").dumps(out, indent=2, sort_keys=True) + "\n")
             for component, lines in events.items():
-                (root / (component + ".jsonl")).write_text("\n".join(lines) + "\n")
+                (root / (component + ".jsonl")).write_text("".join(lines))
+                saved = (root / (component + ".jsonl")).read_text().splitlines()
+                self.assertEqual(len(saved), len(lines))
+                self.assertTrue(all(line.strip() for line in saved))
+                self.assertEqual([__import__("json").loads(line)["sequence"]
+                                  for line in saved], list(range(1, len(lines) + 1)))
 
     def test_native_authority_and_context_refusal(self):
         bad = copy.deepcopy(self.context)
