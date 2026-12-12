@@ -76,11 +76,11 @@ class ServiceTests(unittest.TestCase):
         files=fixture_files()
         m,_,_=generate_manifest(files)
         mf=self.unknown/"manifest.json";mf.write_text(json.dumps(m,sort_keys=True)+"\n")
-        self.request="r70-unknown"
+        self.unknown_request="r70-unknown"
         for op in ("prepare","claim","recover-exclusive"):
             args=[str(self.control),"--op",op,"--state-dir",str(self.unknown/"state"),
                  "--manifest",str(mf),"--stage",str(self.unknown/"unused"/"stage"),
-                 "--request",self.request,"--epoch","1"]
+                 "--request",self.unknown_request,"--epoch","1"]
             cp=subprocess.run(args,capture_output=True,text=True,timeout=10)
             self.assertEqual(cp.returncode,0,cp.stderr)
             if op=="recover-exclusive":
@@ -105,7 +105,7 @@ class ServiceTests(unittest.TestCase):
         anchorfile.write_text(json.dumps(anchor2,sort_keys=True)+"\n")
         second={
             "id":"unknown","work":"unknown-work","attempt_label":"attempt-one",
-            "request":self.request,"epoch":1,
+            "request":self.unknown_request,"epoch":1,
             "state":str(self.unknown/"state"),
             "manifest":str(mf),
             "stage":str(self.unknown/"unused"/"stage"),
@@ -216,7 +216,7 @@ class ServiceTests(unittest.TestCase):
             self.complete/"foundry-events.jsonl",self.unknown_journal)}
         paths=["/v1/tasks/complete/status","/v1/tasks/unknown/status"]*4
         with ThreadPoolExecutor(max_workers=4) as pool:
-            outcomes=list(pool.map(self.request,paths))
+            outcomes=list(pool.map(self.unknown_request,paths))
         self.assertTrue(all(status==200 for status,_,_ in outcomes))
         self.assertEqual({doc["task_state"] for _,doc,_ in outcomes},{"VERIFIED","UNKNOWN"})
         after={str(Path(p)):Path(p).read_bytes() for p in before}
