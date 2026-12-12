@@ -4,6 +4,12 @@
 executable hosted implementation and a native-integration contract, not native
 TrueNAS admission, a new dispatcher, or an O&M production rollout.**
 
+## Alignment with the canonical owner and Foundry producer/receiver
+
+The system-wide acceptance authority is [Foundry #385](https://github.com/SemperSupra/truenas-app-foundry-private/issues/385), aligned with existing Agent Dispatch #480. Public Foundry drafts [#345](https://github.com/SemperSupra/truenas-app-foundry/pull/345) and [#346](https://github.com/SemperSupra/truenas-app-foundry/pull/346) already provide a typed W3C Trace Context-compatible producer and replay-aware bounded receiver. **Adopt/compose their reviewed contract before any product release; do not promote the R63 experimental envelope as a separate canonical telemetry platform.** R63 is retained as a hosted product integration/heartbeat/correlation qualification donor.
+
+R63 currently has bounded, portable opaque trace IDs rather than Foundry's 32-hex W3C trace/span IDs, no authenticated cross-boundary origin, no native assignment/lease/job binding, and no receiver-local event/observed/delivery clock uncertainty. Those differences are explicit integration gaps, not accepted interoperability.
+
 ## What the actual implementation does
 
 - A durable **work** is identified by \`work_id\`; each bounded incarnation
@@ -18,9 +24,7 @@ TrueNAS admission, a new dispatcher, or an O&M production rollout.**
   local ingress and real loopback read-only provider RPC calls emit separate,
   verified streams with a digest-bound causal handoff. Different actors own
   independent event streams; a separate validator joins the evidence.
-- LRO heartbeats are emitted on a separate thread even when a step is blocked.
-  Every heartbeat records **time since last reported progress**, not a
-  fabricated claim of advancement. An independent observer distinguishes
+- **Observer/supervisor heartbeats** are emitted on a separate thread even when a step is blocked or waiting in admission/dispatch/reconciliation. They carry `origin_role=observer` and `OBSERVER_ALIVE` so they must **never** count as actual worker pulses or proof the child process is healthy. Actual worker/provider-native pulses require separate instrumentation and witnesses. Every observer pulse records **time since last reported progress**, not a fabricated claim of advancement. An independent observer distinguishes
   \`LIVE_AND_PROGRESSING\`, \`LIVE_BUT_STALLED\`, \`HEARTBEAT_LOST\`, and
   \`TERMINAL_*\`. A genuine process death may leave no terminal, which is an
   explicit validation refusal, not success.
@@ -66,6 +70,11 @@ not the native admission decision. \`native_authority\` remains
 \`NOT_ADMITTED\` on every emitted record.
 
 ## Native O&M integration gates (not yet implemented)
+
+Before native integration, convert or replace the R63 producer envelope with
+the accepted Foundry #345/#346 contract and reuse its receiver (not another
+scheduler or telemetry platform). Preserve cooperative worker heartbeat vs
+independent observer pulse, replay freshness and authoritative admission.
 
 At each existing boundary, the owner (intake, dispatcher, Foundry runtime,
 product worker, and reconciler) must emit **its own** producer stream with
