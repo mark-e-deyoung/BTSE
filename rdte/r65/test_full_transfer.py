@@ -170,7 +170,7 @@ def params(ti, save: Path, seeding: bool):
 
 
 def run_loopback(root: Path, files: list[tuple[str, bytes]],
-                 *, budget_bytes: int = MAX_BYTES) -> dict:
+                 *, budget_bytes: int = MAX_BYTES, on_progress=None) -> dict:
     expected, raw, ti = manifest(files)
     # This gate is BEFORE any session or network connection is created.
     require(type(budget_bytes) is int and 0 < budget_bytes <= MAX_BYTES and
@@ -211,6 +211,8 @@ def run_loopback(root: Path, files: list[tuple[str, bytes]],
                     "kind": "progress", "verified_piece_count": have,
                     "total_pieces": ti.num_pieces(), "elapsed_ms": int((now-start)*1000),
                 })
+                if on_progress is not None:
+                    on_progress(have, ti.num_pieces())
             if now >= next_pulse:
                 # Read-only observer sampling; does NOT establish worker
                 # heartbeat, grant, or correct end-to-end effects.
