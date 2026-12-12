@@ -31,6 +31,7 @@ TASKS_SCHEMA="btse-r70-hosted-task-registry/v1"
 ID=re.compile(r"^[a-z][a-z0-9_-]{0,47}$")
 MAX_CONFIG=16384
 MAX_CLIENTS=8
+CLIENT_IDLE_SECONDS=2.0  # bounded inactivity, not an absolute request deadline
 STATES={"RUNNING_LOCAL_CONTROL_ONLY","STOPPED"}
 PHASES={"startup","request","shutdown","heartbeat"}
 
@@ -45,7 +46,8 @@ def require(ok,code):
 
 def owned(path: Path,root: Path,*,exists=True):
     path=Path(path)
-    require(path.is_absolute() and path.is_relative_to(root) and path !=root,
+    require(path.is_absolute() and path.is_relative_to(root) and path !=root
+            and '..' not in path.parts,
             "NON_OWNED_PATH")
     # Nothing beneath the owned root is allowed to redirect outside it.
     for p in (path,*path.parents):
@@ -121,7 +123,7 @@ class Diagnostics:
         require(phase in PHASES and re.fullmatch(r"[A-Z_]{1,60}",code) and
                 level in ("error","info","debug"),"DIAGNOSTIC_CODE_REFUSED")
         priority={"debug":0,"info":1,"error":2}
-        if priority[level]<priority[self.verbosity]:return
+        if phase not in {"startup","shutdown","heartbeat"} and priority[level]<priority[self.verbosity]:return
         with self.lock:
             self.seq+=1
             doc={"schema":"btse-r70-hosted-diagnostic/v1",
@@ -174,6 +176,11 @@ class UnixServer(socketserver.ThreadingMixIn,socketserver.UnixStreamServer):
     def snapshot(self,key):
         row=self.registry[key]
         with self.read_lock:
+            # Recheck configured custody before each read; same-UID TOCTOU
+            # remains outside this hosted fixture trust boundary.
+            root=private_root(self.sockpath.parent)
+            for field in ("state","manifest","stage","journal","anchor"):
+                owned(row[field],root,exists=field!="stage")
             return snapshot(self.control,row["state"],row["manifest"],row["stage"],
                 row["journal"],row["anchor"],self.foundry,row["work"],
                 row["attempt_label"],row["request"],row["epoch"])
@@ -228,15 +235,20 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
+    def setup(self):
+        self.request.settimeout(CLIENT_IDLE_SECONDS)
+        super().setup()
+
     def do_GET(self):
         s=self.server
         # Reject uploads and request smuggling; GET carries no body.
-        if self.headers.get("Transfer-Encoding") is not None or (
-                self.headers.get("Content-Length") not in (None,"0")):
+        lengths=self.headers.get_all("Content-Length",[])
+        if self.headers.get_all("Transfer-Encoding",[]) or lengths not in ([],["0"]):
             s.diagnostic.event("INVALID_REQUEST","request",level="error")
             return self.reply(400,{"error":"INVALID_REQUEST"})
-        bearer=self.headers.get("Authorization","")
-        if not hmac.compare_digest(bearer,"Bearer "+s.token):
+        auth=self.headers.get_all("Authorization",[])
+        if (len(auth)!=1 or not auth[0].isascii() or
+                not hmac.compare_digest(auth[0],"Bearer "+s.token)):
             s.diagnostic.event("UNAUTHORIZED","request",level="error")
             return self.reply(401,{"error":"UNAUTHORIZED"})
         if self.path=="/healthz":
@@ -275,7 +287,8 @@ def create_server(root:Path,registry_path:Path,foundry:Path,control:Path,
             os.getenv("BTSE_R66_GENERATED_ONLY")=="1" and
             os.getenv("BTSE_R68_STATUS_VIEW")=="1","SYNTHETIC_GUARD_REFUSED")
     root=private_root(root)
-    require(type(token) is str and 24<=len(token)<=256 and "\n" not in token,
+    require(type(token) is str and 24<=len(token)<=256 and
+            all(33<=ord(ch)<=126 for ch in token),
             "LOCAL_TOKEN_REFUSED")
     require(control.is_absolute() and control.is_file() and
             not control.is_symlink() and control.name=="btse-r66-control",

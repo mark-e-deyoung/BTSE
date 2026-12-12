@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   real-torrent-two-task-unix-api:
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r70-multitask-readonly-status-20261212'
+    if: github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'rdte/r70-multitask-readonly-status-20261212' || github.event.pull_request.head.ref == 'rdte/r71-operational-ingress-20261212')
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -77,7 +77,7 @@ jobs:
           retention-days: 7
 
   guard-auth-and-process-cleanup:
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r70-multitask-readonly-status-20261212'
+    if: github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'rdte/r70-multitask-readonly-status-20261212' || github.event.pull_request.head.ref == 'rdte/r71-operational-ingress-20261212')
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:

@@ -1,0 +1,70 @@
+name: R71 generated-only operational ingress falsifiers
+on:
+  pull_request:
+    types: [opened, synchronize]
+    paths:
+      - 'rdte/r70/service.py'
+      - 'rdte/r71/**'
+      - '.github/workflows/r71-operational-ingress.yml'
+permissions:
+  contents: read
+jobs:
+  predecessor-red:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r71-operational-ingress-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Confirm three independent predecessor counterexamples
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/red
+          git rev-parse HEAD > evidence/red/source.txt
+          git show b11736110a26436ceb509a783c7880b7344bde47:rdte/r70/service.py > rdte/r70/service.py
+          test "$(git hash-object rdte/r70/service.py)" = 3109a26b461d921a701df5dd6bbf4f6320be6683
+          git hash-object rdte/r70/service.py > evidence/red/predecessor-blob.txt
+          for method in CustodyTests.test_dotdot_cannot_escape_owned_root CustodyTests.test_mandatory_observer_pulse_at_error_verbosity ActualUnixTests.test_duplicate_content_length_rejected; do
+            name="${method##*.}"
+            set +e
+            python3 -m unittest -v "rdte.r71.test_ingress.$method" > "evidence/red/$name.txt" 2>&1
+            rc=$?
+            set -e
+            cat "evidence/red/$name.txt"
+            test "$rc" = 1
+            grep -q '^FAIL: ' "evidence/red/$name.txt"
+            grep -q 'FAILED (failures=1)' "evidence/red/$name.txt"
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r71-predecessor-red
+          path: evidence/red/
+          retention-days: 7
+  candidate-green:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r71-operational-ingress-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Run actual AF_UNIX and custody regressions
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/green
+          git rev-parse HEAD > evidence/green/source.txt
+          python3 -m unittest -v rdte.r71.test_ingress 2>&1 | tee evidence/green/normal.txt
+          python3 -O -m unittest -v rdte.r71.test_ingress 2>&1 | tee evidence/green/optimized.txt
+          grep -q 'Ran 7 tests' evidence/green/normal.txt
+          grep -q 'Ran 7 tests' evidence/green/optimized.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r71-candidate-green
+          path: evidence/green/
+          retention-days: 7
