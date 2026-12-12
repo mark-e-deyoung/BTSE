@@ -1,0 +1,176 @@
+name: R68 explicitly signed generated successor and no-blind-retry qualification
+on:
+  pull_request:
+    types: [opened, synchronize]
+    paths:
+      - 'rdte/r68/**'
+      - '.github/workflows/r68-signed-successor.yml'
+permissions:
+  contents: read
+jobs:
+  explicit-partial-crash-then-new-task:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r68-explicit-successor-and-status-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Install only distro-maintained local native libtorrent
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-libtorrent iproute2
+      - name: Build exact source existing R66 controller and synthetic successor verifier
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p bin evidence/actual
+          git rev-parse HEAD > evidence/actual/source.txt
+          go version | tee evidence/actual/go.txt
+          GO111MODULE=off GOPROXY=off GOSUMDB=off CGO_ENABLED=0 go build -trimpath -o bin/btse-r66-control ./rdte/r66/control
+          GO111MODULE=off GOPROXY=off GOSUMDB=off CGO_ENABLED=0 go build -trimpath -o bin/btse-r68-recovery ./rdte/r68/recovery
+          GO111MODULE=off GOPROXY=off GOSUMDB=off CGO_ENABLED=0 go build -trimpath -tags btse_generated_fixture -o bin/btse-r68-signfixture ./rdte/r68/signfixture
+      - name: Actual partial native libtorrent SIGKILL to UNKNOWN and independent new authorized synthetic attempt
+        shell: bash
+        run: |
+          set -euo pipefail
+          export BTSE_R66_GENERATED_ONLY=1 BTSE_R68_SYNTHETIC_RECOVERY=1
+          export BTSE_R68_CONTROL="$PWD/bin/btse-r66-control"
+          export BTSE_R68_RECOVERY="$PWD/bin/btse-r68-recovery"
+          export BTSE_R68_SIGNER="$PWD/bin/btse-r68-signfixture"
+          export BTSE_R68_EVIDENCE_DIR="$PWD/evidence/actual"
+          export PYTHONPATH="$PWD"
+          sudo --preserve-env=BTSE_R66_GENERATED_ONLY,BTSE_R68_SYNTHETIC_RECOVERY,BTSE_R68_CONTROL,BTSE_R68_RECOVERY,BTSE_R68_SIGNER,BTSE_R68_EVIDENCE_DIR,PYTHONPATH unshare --net bash -c '
+            set -euo pipefail
+            ip link set lo up
+            test "$(ip -o link show | wc -l)" -eq 1
+            test -z "$(ip route show)"
+            /usr/bin/python3 -m unittest -v rdte.r68.test_signed_successor.SignedSuccessorTests.test_real_partial_worker_killed_then_explicit_successor_real_full_transfer
+          ' 2>&1 | tee evidence/actual/tests.txt
+          python3 - <<'PY'
+          import json,pathlib
+          p=pathlib.Path('evidence/actual/explicit-recovery.json')
+          d=json.loads(p.read_text())
+          assert d['classification']=='SIGNED_SYNTHETIC_SUCCESSOR_REAL_LOOPBACK_NOT_NATIVE'
+          assert 0<d['partial_pieces_before_sigkill']<d['total_pieces']==129
+          assert d['previous_request_state']=='UNKNOWN' and d['new_request_state']=='VERIFIED'
+          assert d['full_transfer_bytes']==2_107_384
+          assert d['staged_sha256']=='96cbb5fd8b5f41ef241030923772c963b356c37e16cee41dc01f3de891d15caf'
+          assert d['worker_retired_before_successor'] is True
+          assert not any(d[k] for k in ('old_task_requeued','automatic_retry','hlib_grant_verified','native_truenas_executed','production_ready'))
+          print("REAL_EXPLICIT_SYNTHETIC_SUCCESSOR_VERIFIED")
+          PY
+          echo 'HOSTED_SYNTHETIC_ONLY: Ed25519 fixture decision and controlled local peers; no native HLIB/guest/egress/release' > evidence/actual/scope.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r68-real-partial-crash-explicit-successor
+          path: evidence/actual/
+          retention-days: 7
+
+  rejection-negative-cases:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r68-explicit-successor-and-status-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Install only distro-maintained libtorrent for generated manifest parsing
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-libtorrent
+      - name: Build independently sourced CLI and ephemeral test signer
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p bin evidence/negative
+          git rev-parse HEAD > evidence/negative/source.txt
+          GO111MODULE=off GOPROXY=off GOSUMDB=off CGO_ENABLED=0 go build -trimpath -o bin/btse-r66-control ./rdte/r66/control
+          GO111MODULE=off GOPROXY=off GOSUMDB=off CGO_ENABLED=0 go build -trimpath -o bin/btse-r68-recovery ./rdte/r68/recovery
+          GO111MODULE=off GOPROXY=off GOSUMDB=off CGO_ENABLED=0 go build -trimpath -tags btse_generated_fixture -o bin/btse-r68-signfixture ./rdte/r68/signfixture
+      - name: Signed intent and stale/forged/expired/residual rejection tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          export BTSE_R66_GENERATED_ONLY=1 BTSE_R68_SYNTHETIC_RECOVERY=1
+          export BTSE_R68_CONTROL="$PWD/bin/btse-r66-control"
+          export BTSE_R68_RECOVERY="$PWD/bin/btse-r68-recovery"
+          export BTSE_R68_SIGNER="$PWD/bin/btse-r68-signfixture"
+          export PYTHONPATH="$PWD"
+          /usr/bin/python3 -m unittest -v \
+            rdte.r68.test_signed_successor.SignedSuccessorTests.test_signature_tamper_and_unknown_before_recovery_refused \
+            rdte.r68.test_signed_successor.SignedSuccessorTests.test_expired_wrong_attempt_and_residue_refused \
+            rdte.r68.test_signed_successor.SignedSuccessorTests.test_foreign_key_and_changed_retirement_witness_refused \
+            2>&1 | tee evidence/negative/tests.txt
+          echo 'NO NATIVE EFFECT: synthetic signature cannot grant HLIB, native admission or automatic replay' > evidence/negative/scope.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r68-unauthorized-recovery-refusal
+          path: evidence/negative/
+          retention-days: 7
+
+
+  readonly-operational-status:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r68-explicit-successor-and-status-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: SemperSupra/truenas-app-foundry
+          ref: add46309865bb630c5ab273fffe8a5576b89b615
+          path: foundry-source
+          persist-credentials: false
+      - name: Pinned Go state and exact Foundry #352 historical event custody
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p bin evidence/status
+          git rev-parse HEAD > evidence/status/source.txt
+          git -C foundry-source rev-parse HEAD > evidence/status/foundry-source.txt
+          test "$(cat evidence/status/foundry-source.txt)" = add46309865bb630c5ab273fffe8a5576b89b615
+          GO111MODULE=off GOPROXY=off GOSUMDB=off CGO_ENABLED=0 go build -trimpath -o bin/btse-r66-control ./rdte/r66/control
+      - name: Independent read-only JSON/text parity and history/anchor/tamper negative tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          export BTSE_R66_GENERATED_ONLY=1 BTSE_R68_STATUS_VIEW=1
+          export BTSE_R68_STATUS_CONTROL="$PWD/bin/btse-r66-control"
+          export BTSE_R68_STATUS_FOUNDRY="$PWD/foundry-source"
+          export BTSE_R68_STATUS_EVIDENCE_DIR="$PWD/evidence/status"
+          export PYTHONPATH="$PWD"
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v rdte.r68.test_status 2>&1 | tee evidence/status/normal.txt
+          PYTHONDONTWRITEBYTECODE=1 python3 -O -m unittest -v rdte.r68.test_status 2>&1 | tee evidence/status/optimized.txt
+          python3 - <<'PY'
+          import json,pathlib
+          root=pathlib.Path('evidence/status')
+          view=json.loads((root/'view.json').read_text())
+          txt=(root/'view.txt').read_text()
+          assert view['classification']=='HOSTED_TWO_READ_ONLY_SNAPSHOTS_NOT_NATIVE'
+          assert view['task_state']=='UNKNOWN' and view['task_attempt']==1
+          assert view['history_view']=='HISTORICAL_ONLY' and view['last_retained_arrival']==6
+          assert len(view['spans'])==4 and view['spans'][2]['reported_outcome']=='unknown'
+          assert view['spans'][2]['heartbeat_freshness']!='RECENT'
+          assert not any(view[k] for k in ('native_admission','hlib_grant_proven','gateway_egress_proven','native_effect_verified','retry_authorized','production_ready'))
+          assert 'Task state: UNKNOWN' in txt and 'Native admission: NOT PROVEN' in txt
+          print("READONLY_GO_FOUNDRY_STATUS_PARITY_PASS")
+          PY
+          echo 'HOSTED_SYNTHETIC_ONLY: two independently read snapshots, not atomic live status, not API/MCP/WebUI or native authorization' > evidence/status/scope.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r68-readonly-status-projection
+          path: evidence/status/
+          retention-days: 7
