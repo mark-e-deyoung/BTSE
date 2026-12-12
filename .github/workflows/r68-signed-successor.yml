@@ -116,3 +116,61 @@ jobs:
           name: r68-unauthorized-recovery-refusal
           path: evidence/negative/
           retention-days: 7
+
+
+  readonly-operational-status:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r68-explicit-successor-and-status-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: SemperSupra/truenas-app-foundry
+          ref: add46309865bb630c5ab273fffe8a5576b89b615
+          path: foundry-source
+          persist-credentials: false
+      - name: Pinned Go state and exact Foundry #352 historical event custody
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p bin evidence/status
+          git rev-parse HEAD > evidence/status/source.txt
+          git -C foundry-source rev-parse HEAD > evidence/status/foundry-source.txt
+          test "$(cat evidence/status/foundry-source.txt)" = add46309865bb630c5ab273fffe8a5576b89b615
+          GO111MODULE=off GOPROXY=off GOSUMDB=off CGO_ENABLED=0 go build -trimpath -o bin/btse-r66-control ./rdte/r66/control
+      - name: Independent read-only JSON/text parity and history/anchor/tamper negative tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          export BTSE_R66_GENERATED_ONLY=1 BTSE_R68_STATUS_VIEW=1
+          export BTSE_R68_STATUS_CONTROL="$PWD/bin/btse-r66-control"
+          export BTSE_R68_STATUS_FOUNDRY="$PWD/foundry-source"
+          export BTSE_R68_STATUS_EVIDENCE_DIR="$PWD/evidence/status"
+          export PYTHONPATH="$PWD"
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v rdte.r68.test_status 2>&1 | tee evidence/status/normal.txt
+          PYTHONDONTWRITEBYTECODE=1 python3 -O -m unittest -v rdte.r68.test_status 2>&1 | tee evidence/status/optimized.txt
+          python3 - <<'PY'
+          import json,pathlib
+          root=pathlib.Path('evidence/status')
+          view=json.loads((root/'view.json').read_text())
+          txt=(root/'view.txt').read_text()
+          assert view['classification']=='HOSTED_TWO_READ_ONLY_SNAPSHOTS_NOT_NATIVE'
+          assert view['task_state']=='UNKNOWN' and view['task_attempt']==1
+          assert view['history_view']=='HISTORICAL_ONLY' and view['last_retained_arrival']==6
+          assert len(view['spans'])==4 and view['spans'][2]['reported_outcome']=='unknown'
+          assert view['spans'][2]['heartbeat_freshness']!='RECENT'
+          assert not any(view[k] for k in ('native_admission','hlib_grant_proven','gateway_egress_proven','native_effect_verified','retry_authorized','production_ready'))
+          assert 'Task state: UNKNOWN' in txt and 'Native admission: NOT PROVEN' in txt
+          print("READONLY_GO_FOUNDRY_STATUS_PARITY_PASS")
+          PY
+          echo 'HOSTED_SYNTHETIC_ONLY: two independently read snapshots, not atomic live status, not API/MCP/WebUI or native authorization' > evidence/status/scope.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r68-readonly-status-projection
+          path: evidence/status/
+          retention-days: 7
