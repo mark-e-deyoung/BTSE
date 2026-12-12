@@ -87,22 +87,34 @@ def collect_child(proc, journal, tr, context, observer, mode, spec, go):
             "worker_terminal_reported":bool(terminals),
             "first_worker_pulse_precedes_progress":pulses[0]["sequence"]<progress[0]["sequence"]}
 
-def run_task(root, task, foundry, control, source, heartbeat=1, log_level="error"):
+def run_task(root, task, foundry, control, source, heartbeat=1, log_level="error",
+             *, enrolled=False, lease_fd=None):
     gate(root, source)
     require(task in MODES, "TASK_NOT_ENROLLED")
     pol = policy(heartbeat, log_level)
     mode = MODES[task]
     own = root/task
-    own.mkdir(mode=0o700) # exclusive; never replace retained evidence
     state, work = own/"state", own/"work"
-    state.mkdir(mode=0o700); work.mkdir(mode=0o700)
+    if enrolled:
+        from rdte.r75.custody import validate_lease, validate_enrollment
+        validate_lease(root,lease_fd)
+        enrollment=validate_enrollment(root,task,source)
+    else:
+        own.mkdir(mode=0o700) # exclusive; never replace retained evidence
+        state.mkdir(mode=0o700); work.mkdir(mode=0o700)
     manifest_path = own/"manifest.json"
     stage = work/"staging"
     ledger = own/"foundry.jsonl"
     anchor = own/"anchor.json"
     from rdte.r65.test_full_transfer import fixture_files, manifest
     spec, raw, _ = manifest(fixture_files())
-    manifest_path.write_text(json.dumps(spec,sort_keys=True)+"\n")
+    expected_manifest=(json.dumps(spec,sort_keys=True)+"\n").encode()
+    if enrolled:
+        require(manifest_path.read_bytes()==expected_manifest,"ENROLLED_MANIFEST_DRIFT")
+        require(not ledger.exists() and not anchor.exists() and not stage.exists(),
+                "ENROLLED_EFFECT_RECONCILIATION_REQUIRED")
+    else:
+        manifest_path.write_bytes(expected_manifest)
     ev,tr,jo = upstream(foundry)
     contexts = identities(task,ATTEMPT,ev,source_sha=source)
     journal = jo.Journal.create(ledger, contexts, max_events=512,
@@ -120,11 +132,17 @@ def run_task(root, task, foundry, control, source, heartbeat=1, log_level="error
     claimed = False
     retired = False
     try:
-        ctl.event("started","admission")
-        first = go("prepare")
-        second = go("prepare")
-        require(first==second and first["state"]=="QUEUED","ADMISSION_NOT_IDEMPOTENT")
-        ctl.event("admission","admission",outcome="accepted",evidence_sha256=digest(first))
+        ctl.event("started","dispatch" if enrolled else "admission")
+        if enrolled:
+            first=go("status")
+            require(first["state"]=="QUEUED" and first["attempt"]==0,"ENROLLED_STATE_NOT_QUEUED")
+            # Bind retained original admission receipt, not a new admission occurrence.
+            ctl.event("evidence","admission",evidence_sha256=enrollment["admission_sha256"])
+        else:
+            first = go("prepare")
+            second = go("prepare")
+            require(first==second and first["state"]=="QUEUED","ADMISSION_NOT_IDEMPOTENT")
+            ctl.event("admission","admission",outcome="accepted",evidence_sha256=digest(first))
         claim=go("claim")
         require(claim["state"]=="RUNNING" and claim["attempt"]==1,"CLAIM_REFUSED")
         claimed=True
@@ -132,10 +150,15 @@ def run_task(root, task, foundry, control, source, heartbeat=1, log_level="error
         ctl.event("dispatch","dispatch",outcome="accepted",evidence_sha256=digest(claim))
         ctl.event("terminal","dispatch",outcome="completed")
         observer.event("started","runtime_realization")
-        proc=subprocess.Popen([sys.executable,"-m","rdte.r72.worker",
+        cmd=[sys.executable,"-m","rdte.r72.worker",
             "--root",str(work),"--foundry",str(foundry),"--source",source,
-            "--task",task,"--heartbeat",str(heartbeat),"--log-level",log_level],
-            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0)
+            "--task",task,"--heartbeat",str(heartbeat),"--log-level",log_level]
+        if enrolled: cmd += ["--lease-fd",str(lease_fd)]
+        proc=subprocess.Popen(cmd,stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                              bufsize=0,pass_fds=(lease_fd,) if enrolled else ())
+        if enrolled:
+            from rdte.r75.custody import record_worker
+            record_worker(root,task,source,proc.pid,lease_fd)
         child=collect_child(proc,journal,tr,contexts[2],observer,mode,spec,go)
         retired=True
         observer.event("retirement","retirement",outcome="completed",
@@ -196,7 +219,8 @@ def run_task(root, task, foundry, control, source, heartbeat=1, log_level="error
             "work_id":view["logical_work_id"],"trace_id":view["trace_id"],
             "attempt_id":view["attempt_id"],"history":view["history_view"],
             "historical_worker_freshness":worker["heartbeat_freshness"],
-            "original_journal_records":cursor["records"],"idempotent_prepare":True,
+            "original_journal_records":cursor["records"],"idempotent_prepare":not enrolled,
+            "prior_enrollment_consumed":enrolled,
             "duplicate_claim_refused":True,"terminal_reclaim_refused":True,
             "child_retired":retired,**child}
 
