@@ -38,7 +38,7 @@ def main():
         while True:
             time.sleep(.2)
     run_loopback(args.root,fixture_files(),on_progress=stop_after_native_piece,
-                 fixture_upload_limit=32*1024)
+                 fixture_piece_window=2)
     raise RuntimeError("Kill-point unexpectedly returned normally")
 
 
