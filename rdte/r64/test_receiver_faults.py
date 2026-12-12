@@ -193,7 +193,7 @@ class ReceiverNegativeTests(unittest.TestCase):
 
     def test_r64_adapter_does_not_create_new_admission_or_execute_native(self):
         self.assertEqual(bridge.FOUNDRY_COMMIT,
-                         "626a4e67a17bced25f5351522330eb49247e1c0f")
+                         "e9bdcb8daa5317aa582361f07d15c219c0bb15b5")
         self.assertEqual(bridge.MANIFEST, "c" * 64)
         rows = bridge.contexts()
         self.assertEqual(rows[1]["component"], "executor")
