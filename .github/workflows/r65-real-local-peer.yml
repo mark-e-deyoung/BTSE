@@ -42,7 +42,8 @@ jobs:
           p=pathlib.Path('evidence/full/full-transfer.json')
           r=json.loads(p.read_text())
           assert r['classification']=='HOSTED_REAL_LOOPBACK_FULL_PAYLOAD_NOT_PRODUCT'
-          assert r['local_peer_witnessed'] and r['file_count']==3 and r['piece_count']>128
+          assert r['local_peer_transfer_witnessed_from_both_sessions'] and r['file_count']==3 and r['piece_count']>128
+          assert r['seed_uploaded_payload_bytes'] >= r['verified_bytes']
           assert r['all_piece_hashes_verified_independently']
           assert r['all_file_hashes_verified_independently']
           assert r['downloaded_payload_bytes'] >= r['verified_bytes']
