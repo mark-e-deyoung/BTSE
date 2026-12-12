@@ -1,0 +1,92 @@
+name: R63 direct-public-GHA LRO eventing and cross-component trace
+on:
+  pull_request:
+    types: [opened, synchronize]
+    paths:
+      - 'rdte/r63/**'
+      - '.github/workflows/r63-lro-eventing.yml'
+permissions:
+  contents: read
+jobs:
+  lro-events-heartbeats:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r63-lro-eventing-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Durable lifecycle, adjustable sampling, independent heartbeat qualification
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/core
+          git rev-parse HEAD > evidence/core/source.txt
+          python3 --version | tee evidence/core/python.txt
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v rdte.r63.test_lifecycle 2>&1 | tee evidence/core/tests.txt
+          PYTHONDONTWRITEBYTECODE=1 python3 -m rdte.r63.demo --out "$PWD/evidence/core/lro.jsonl" --verbosity error --heartbeat-ms 50 --log-every-n 3 --progress-every-n 2 --stall-after-ms 160 --fixture-delay-ms 400 > evidence/core/report.json
+          python3 - <<'PY'
+          import json, pathlib
+          from rdte.r63.lifecycle import validate_stream,parse
+          p=pathlib.Path('evidence/core/lro.jsonl')
+          r=validate_stream(p)
+          rows=[parse(s) for s in p.read_text().splitlines()]
+          assert r['terminal']=='SUCCEEDED' and r['stages_seen']==['admission','dispatch','execution','reconciliation']
+          assert sum(e['kind']=='heartbeat' for e in rows)>=3
+          assert not any(e['code']=='OPTIONAL_DEBUG_SIGNAL' for e in rows)
+          assert not r['native_authorized'] and all(e['native_authority']=='NOT_ADMITTED' for e in rows)
+          assert json.load(open('evidence/core/report.json'))==r
+          print('INDEPENDENT_LRT_HEARTBEAT_AND_TRACE_PASS')
+          PY
+          echo 'PUBLIC_HOSTED_FIXTURE_ONLY; progress != heartbeat; no native guest/admission' > evidence/core/scope.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r63-lro-core
+          path: evidence/core/
+          retention-days: 7
+
+  cross-component-causal-journey:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r63-lro-eventing-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Actual Go ingress and Python provider cross-stage observation
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/journey
+          git rev-parse HEAD > evidence/journey/source.txt
+          go version | tee evidence/journey/go.txt
+          python3 --version | tee evidence/journey/python.txt
+          export BTSE_R63_EVIDENCE_DIR="$PWD/evidence/journey"
+          export PYTHONDONTWRITEBYTECODE=1
+          export GOTOOLCHAIN=local
+          python3 -m unittest -v rdte.r63.test_operate 2>&1 | tee evidence/journey/tests.txt
+          python3 - <<'PY'
+          import json, pathlib
+          from rdte.r63.lifecycle import validate_stream,parse
+          root=pathlib.Path('evidence/journey')
+          reports=[validate_stream(root/name) for name in ('ingress-events.jsonl','provider-events.jsonl')]
+          for r in reports:
+              assert r['terminal']=='SUCCEEDED'
+              assert r['stages_seen']==['admission','dispatch','execution','reconciliation']
+              assert r['last_heartbeat_elapsed_ms'] is not None
+          merged=json.loads((root/'reconciliation.json').read_text())
+          assert merged['classification']=='HOSTED_TRACE_CORRELATED_NOT_NATIVE'
+          assert not merged['native_authorized']
+          assert merged['evidence_hashes']==[r['last_event_sha256'] for r in reports]
+          print('REAL_HOSTED_COMPONENT_CORRELATION_PASS')
+          PY
+          echo 'PUBLIC_HOSTED_ONLY; Go local ingress + real loopback RPC; no TrueNAS native WebSocket or coordinator admission' > evidence/journey/scope.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r63-cross-component-journey
+          path: evidence/journey/
+          retention-days: 7

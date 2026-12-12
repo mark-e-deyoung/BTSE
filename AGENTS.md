@@ -8,4 +8,7 @@ Public standard GHA may run synthetic/generated fixture qualification directly, 
 
 Human, automation and agent audiences consume the same canonical versioned status and errors; support EN/DE/TH projection. Research branches and draft PRs remain separate from main until independently reviewed.
 
-Current executable direct GHA screening entrypoint: `rdte/r62/README.md`. The Go local ingress and loopback provider observation test double cannot register a native provider, transport into a TrueNAS guest, grant HLIB/egress authority or prove native effects.
+Current executable direct GHA screening entrypoint: `rdte/r62/README.md`.
+Operation-level structured logs, adjustable LRO heartbeats, and causal event
+trace qualification are documented in `rdte/r63/README.md`; their hosted
+fixture events are not native authority/health/production evidence. The Go local ingress and loopback provider observation test double cannot register a native provider, transport into a TrueNAS guest, grant HLIB/egress authority or prove native effects.
