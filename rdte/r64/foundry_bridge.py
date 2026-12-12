@@ -19,10 +19,10 @@ from typing import Any
 
 from rdte.r62 import provider_witness
 
-FOUNDRY_COMMIT = "626a4e67a17bced25f5351522330eb49247e1c0f"
+FOUNDRY_COMMIT = "e9bdcb8daa5317aa582361f07d15c219c0bb15b5"
 PINS = {
     "tools/foundry_operation_events.py": "0abd31b6a6fb0f3264ab7eba1f324b83f190ce48",
-    "tools/foundry_operation_trace.py": "b32d12b6ab238914a862099adb0f6318b25932b1",
+    "tools/foundry_operation_trace.py": "ee7dcd82d43df535dd209ec32ae4def757486aa6",
 }
 R62_SOURCE_SHA = "b0edbe250597100b1e94a0d92a6eeae02bbb539f"
 TARGET_VERSION = "TrueNAS-25.10.7"
