@@ -61,8 +61,8 @@ func TestOversizeAndInvalidArguments(t *testing.T) {
         {"ok",digest,3,"SOURCE_SIZE_REFUSED"},
         {"ok",digest,0,"INVALID_BUDGET"},
         {"ok",digest,maxAllowed+1,"INVALID_BUDGET"},
-        {"../../escape",digest,syntheticManifest,1024,"INVALID_ATTEMPT"},
-        {"Upper",digest,syntheticManifest,1024,"INVALID_ATTEMPT"},
+        {"../../escape",digest,1024,"INVALID_ATTEMPT"},
+        {"Upper",digest,1024,"INVALID_ATTEMPT"},
         {"ok",strings.ToUpper(digest),1024,"BAD_DIGEST"},
     }
     for _,c:=range cases {
