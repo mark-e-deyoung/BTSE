@@ -71,7 +71,8 @@ class RealCrashRecovery(unittest.TestCase):
             self.assertTrue(marker.exists(), "no actual libtorrent piece acquired before kill")
             witnessed = json.loads(marker.read_text())
             self.assertGreater(witnessed["seen_pieces"],0)
-            self.assertGreaterEqual(witnessed["total_pieces"],witnessed["seen_pieces"])
+            self.assertLess(witnessed["seen_pieces"],witnessed["total_pieces"],
+                            "kill-point was after full torrent completion")
             self.assertEqual(witnessed["classification"],"GENERATED_ONLY_KILL_POINT")
             worker.kill()
             worker.communicate(timeout=5)
@@ -98,7 +99,8 @@ class RealCrashRecovery(unittest.TestCase):
                 "classification":"HOSTED_REAL_WIRE_KILL_UNKNOWN_NO_RETRY",
                 "pieces_witnessed_before_kill":witnessed["seen_pieces"],
                 "total_pieces":witnessed["total_pieces"],
-                "child_sigkill":True,"journal_after_recover":"UNKNOWN",
+                "child_sigkill":True,"partial_torrent_at_kill":True,
+                "journal_after_recover":"UNKNOWN",
                 "automatic_requeue":False,"verified_staging":False,
                 "native_truenas_executed":False,"hlib_grant_proven":False,
                 "production_ready":False,
