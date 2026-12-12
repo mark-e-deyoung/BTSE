@@ -9,6 +9,9 @@ Public standard GHA may run synthetic/generated fixture qualification directly, 
 Human, automation and agent audiences consume the same canonical versioned status and errors; support EN/DE/TH projection. Research branches and draft PRs remain separate from main until independently reviewed.
 
 Current executable direct GHA screening entrypoint: `rdte/r62/README.md`.
+Current cross-component canonical Foundry consumer screening: `rdte/r64/README.md`,
+source-pinned to Foundry public #347 producer/receiver. No duplicate event
+protocol, guest launch, native authority or CPE concept promotion.
 Operation-level structured logs, adjustable LRO heartbeats, and causal event
 trace qualification are documented in `rdte/r63/README.md`; their hosted
 fixture events are not native authority/health/production evidence. The Go local ingress and loopback provider observation test double cannot register a native provider, transport into a TrueNAS guest, grant HLIB/egress authority or prove native effects.
