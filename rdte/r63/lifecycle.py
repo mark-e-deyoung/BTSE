@@ -146,6 +146,7 @@ class EventStream:
             need(len(canonical(detail)) <= 512, 'DETAIL_SIZE_REFUSED')
         with self._lock:
             need(not self._closed, 'EVENT_STREAM_CLOSED')
+            need(not self._terminal or kind == 'terminal', 'EVENT_AFTER_TERMINAL')
             need(self._sequence < self.config.max_records, 'EVENT_RECORD_BUDGET_EXHAUSTED')
             now_ns = time.monotonic_ns()
             event = {
@@ -184,7 +185,7 @@ class EventStream:
 
     def heartbeat(self):
         with self._lock:
-            return self._emit('heartbeat', 'info', 'LRO_ALIVE', state='RUNNING', detail={
+            return self._emit('heartbeat', 'info', 'LRO_ALIVE', state='ALIVE', detail={
                 'age_since_progress_ms': max(0, (time.monotonic_ns() - self._last_progress_ns) // 1_000_000),
                 'heartbeat_ms': self.config.heartbeat_ms,
             })
@@ -231,7 +232,7 @@ class EventStream:
 
     def start_heartbeats(self):
         with self._lock:
-            need(self._stage == 'execution' and not self._closed and not self._terminal,
+            need(self._stage_index >= 0 and not self._closed and not self._terminal,
                  'HEARTBEAT_STAGE_REFUSED')
             need(self._thread is None, 'HEARTBEAT_DUPLICATE')
             self._thread = threading.Thread(target=self._pulse, name='btse-lro-heartbeat', daemon=True)
@@ -390,6 +391,14 @@ def diagnose_live(records: list[dict], now_elapsed_ms: int, *,
     pulses = [r for r in records if r.get('kind') == 'heartbeat']
     if not pulses or now_elapsed_ms - pulses[-1].get('elapsed_ms', -1) > heartbeat_deadline_ms:
         return 'HEARTBEAT_LOST'
+    # A sampled-out progress event must not manufacture a false stall when
+    # a heartbeat explicitly reports a fresh last-advance age. Heartbeat
+    # still does not prove the underlying work made meaningful progress.
+    age = pulses[-1].get('detail', {}).get('age_since_progress_ms')
+    if type(age) is int and age >= 0:
+        if age + max(0, now_elapsed_ms - pulses[-1].get('elapsed_ms', 0)) > stall_after_ms:
+            return 'LIVE_BUT_STALLED'
+        return 'LIVE_AND_PROGRESSING'
     advances = [r for r in records if r.get('kind') == 'progress']
     if not advances or now_elapsed_ms - advances[-1].get('elapsed_ms', -1) > stall_after_ms:
         return 'LIVE_BUT_STALLED'
