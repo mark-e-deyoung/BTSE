@@ -11,7 +11,7 @@ permissions:
   contents: read
 jobs:
   routine:
-    if: github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'rdte/r76-long-lived-workload-service-20261213' || github.event.pull_request.head.ref == 'rdte/r78-service-transport-convergence-20261213')
+    if: github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.head.ref == 'rdte/r76-long-lived-workload-service-20261213' || github.event.pull_request.head.ref == 'rdte/r78-service-transport-convergence-20261213') || github.event.pull_request.head.ref == 'rdte/r79-dynamic-service-cancellation-20261213')
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -62,7 +62,7 @@ jobs:
           path: evidence/routine/
           retention-days: 7
   guards:
-    if: github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'rdte/r76-long-lived-workload-service-20261213' || github.event.pull_request.head.ref == 'rdte/r78-service-transport-convergence-20261213')
+    if: github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.head.ref == 'rdte/r76-long-lived-workload-service-20261213' || github.event.pull_request.head.ref == 'rdte/r78-service-transport-convergence-20261213') || github.event.pull_request.head.ref == 'rdte/r79-dynamic-service-cancellation-20261213')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

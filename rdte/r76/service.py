@@ -17,7 +17,7 @@ from rdte.r67.functional_trace import require, upstream, Refused
 from rdte.r70.service import UnixServer, Handler, Diagnostics, Refused as HTTPRefused
 from rdte.r72.batch import run_task
 from rdte.r72.common import DYNAMIC_ID, gate, policy
-from rdte.r75.custody import owner_lease, validate_enrollment, validate_lease
+from rdte.r75.custody import owner_lease, validate_enrollment, validate_lease, write_json, load_json
 from rdte.r75.service import admit, go, status
 
 MAX_TASKS = 8
@@ -42,6 +42,7 @@ class Owner:
         self.mu=threading.RLock()
         self.stopping=threading.Event()
         self.active={}
+        self.cancel_events={}
         self.refusals=set() # transient suppression only; durable evidence remains R26 + Foundry
         self.max_observed=0
         self.pool=ThreadPoolExecutor(max_workers=MAX_PARALLEL)
@@ -68,6 +69,45 @@ class Owner:
             require(task in self.inventory(),"TASK_NOT_ENROLLED")
             return status(self.root,task,self.foundry,self.control,self.source)
 
+    def cancel_intent(self,task):
+        path=self.root/task/"cancel-request.json"
+        expected={"schema":"btse-r79-cancel-intent/v1","task":task,"source":self.source}
+        if path.exists() or path.is_symlink():
+            require(load_json(path)==expected,"CANCEL_INTENT_DRIFT")
+            return False
+        write_json(path,expected)
+        return True
+
+    def request_cancel(self,task):
+        dynamic_id(task)
+        with self.mu:
+            require(not self.stopping.is_set(),"SERVICE_STOPPING")
+            require(task in self.inventory(),"TASK_NOT_ENROLLED")
+            validate_enrollment(self.root,task,self.source)
+            row=go(self.root,task,self.control,"status")
+            state=row["state"]
+            if state=="CANCELLED":
+                # Status is durable but a prior crash can leave history unanchored.
+                return {"task":task,"state":state,"idempotent":True,"request_accepted":True,
+                        "native_admission":False,"retry_authorized":False}
+            require(state in ("QUEUED","RUNNING"),"TASK_NOT_CANCELLABLE")
+            if task in self.active:
+                require(state=="RUNNING","DISPATCH_TRANSITION_BUSY")
+                event=self.cancel_events[task]
+                created=self.cancel_intent(task)
+                event.set()
+                return {"task":task,"state":state,"idempotent":not created,
+                        "request_accepted":True,"native_admission":False,"retry_authorized":False}
+            require(state=="QUEUED","EXPLICIT_RECOVERY_REQUIRED")
+            own=self.root/task
+            require(not any((own/p).exists() or (own/p).is_symlink() for p in
+                    ("foundry.jsonl","anchor.json","worker-binding.json","work/staging")),
+                    "EXPLICIT_RECOVERY_REQUIRED")
+            created=self.cancel_intent(task)
+            require(go(self.root,task,self.control,"cancel")["state"]=="CANCELLED","CANCEL_FENCE")
+            return {"task":task,"state":"CANCELLED","idempotent":not created,
+                    "request_accepted":True,"native_admission":False,"retry_authorized":False}
+
     def health(self):
         with self.mu:
             return {"schema":SCHEMA,"status":"RUNNING_LOCAL_CONTROL_ONLY",
@@ -84,6 +124,7 @@ class Owner:
                     try:f.result()
                     except Exception:self.refusals.add(name)
                     del self.active[name]
+                    self.cancel_events.pop(name,None)
             if self.stopping.is_set():return
             for name in self.inventory():
                 if len(self.active)>=MAX_PARALLEL:break
@@ -101,8 +142,17 @@ class Owner:
                            ("foundry.jsonl","anchor.json","worker-binding.json","work/staging")):
                         self.refusals.add(name)
                         continue
+                    if (own/"cancel-request.json").exists() or (own/"cancel-request.json").is_symlink():
+                        # An acknowledged durable cancellation intent before a crash
+                        # is resolved without dispatching a fresh child.
+                        require(not self.cancel_intent(name),"CANCEL_INTENT_DRIFT")
+                        require(go(self.root,name,self.control,"cancel")["state"]=="CANCELLED","CANCEL_FENCE")
+                        continue
+                    event=threading.Event()
+                    self.cancel_events[name]=event
                     self.active[name]=self.pool.submit(run_task,self.root,name,self.foundry,
-                        self.control,self.source,self.heartbeat,enrolled=True,lease_fd=self.fd)
+                        self.control,self.source,self.heartbeat,enrolled=True,lease_fd=self.fd,
+                        cancel_event=event,finalize_lock=self.mu)
                     self.max_observed=max(self.max_observed,len(self.active))
                 except (Refused,RuntimeError,OSError,ValueError):
                     self.refusals.add(name)
@@ -152,6 +202,17 @@ class ServiceHandler(Handler):
 
     def do_PUT(self):
         if not self.authorized():return
+        cancel=re.fullmatch(r"/v1/tasks/(job-[0-9]{4})/cancel",self.path)
+        if cancel:
+            try:
+                result=self.server.owner.request_cancel(cancel.group(1))
+                return self.reply(200 if result["state"]=="CANCELLED" else 202,result)
+            except (Refused,HTTPRefused,RuntimeError,OSError,ValueError) as e:
+                code=str(e)
+                if code not in {"TASK_NOT_CANCELLABLE","DISPATCH_TRANSITION_BUSY",
+                                "EXPLICIT_RECOVERY_REQUIRED","SERVICE_STOPPING"}:
+                    code="CANCEL_RECONCILIATION_REQUIRED"
+                return self.reply(409,{"error":code})
         m=re.fullmatch(r"/v1/tasks/(job-[0-9]{4})",self.path)
         if not m:return self.reply(404,{"error":"NOT_FOUND"})
         try:

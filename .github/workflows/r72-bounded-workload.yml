@@ -12,7 +12,7 @@ permissions:
   contents: read
 jobs:
   repeated-four-task-lifecycle:
-    if: github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.head.ref == 'rdte/r72-bounded-worker-lifecycle-20261212' || (github.event.pull_request.head.ref == 'rdte/r74-workload-authority-convergence-20261212' || github.event.pull_request.head.ref == 'rdte/r75-durable-workload-owner-20261212')) || github.event.pull_request.head.ref == 'rdte/r78-service-transport-convergence-20261213')
+    if: github.event.pull_request.head.repo.full_name == github.repository && (((github.event.pull_request.head.ref == 'rdte/r72-bounded-worker-lifecycle-20261212' || (github.event.pull_request.head.ref == 'rdte/r74-workload-authority-convergence-20261212' || github.event.pull_request.head.ref == 'rdte/r75-durable-workload-owner-20261212')) || github.event.pull_request.head.ref == 'rdte/r78-service-transport-convergence-20261213') || github.event.pull_request.head.ref == 'rdte/r79-dynamic-service-cancellation-20261213')
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -70,7 +70,7 @@ jobs:
           path: evidence/actual/
           retention-days: 7
   guard-and-regression:
-    if: github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.head.ref == 'rdte/r72-bounded-worker-lifecycle-20261212' || (github.event.pull_request.head.ref == 'rdte/r74-workload-authority-convergence-20261212' || github.event.pull_request.head.ref == 'rdte/r75-durable-workload-owner-20261212')) || github.event.pull_request.head.ref == 'rdte/r78-service-transport-convergence-20261213')
+    if: github.event.pull_request.head.repo.full_name == github.repository && (((github.event.pull_request.head.ref == 'rdte/r72-bounded-worker-lifecycle-20261212' || (github.event.pull_request.head.ref == 'rdte/r74-workload-authority-convergence-20261212' || github.event.pull_request.head.ref == 'rdte/r75-durable-workload-owner-20261212')) || github.event.pull_request.head.ref == 'rdte/r78-service-transport-convergence-20261213') || github.event.pull_request.head.ref == 'rdte/r79-dynamic-service-cancellation-20261213')
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
