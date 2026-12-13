@@ -31,7 +31,8 @@ TASKS_SCHEMA="btse-r70-hosted-task-registry/v1"
 ID=re.compile(r"^[a-z][a-z0-9_-]{0,47}$")
 MAX_CONFIG=16384
 MAX_CLIENTS=8
-CLIENT_IDLE_SECONDS=2.0  # bounded inactivity, not an absolute request deadline
+CLIENT_IDLE_SECONDS=2.0
+REQUEST_TRANSPORT_SECONDS=4.0  # absolute socket budget, not operation cancellation
 STATES={"RUNNING_LOCAL_CONTROL_ONLY","STOPPED"}
 PHASES={"startup","request","shutdown","heartbeat"}
 
@@ -197,10 +198,29 @@ class UnixServer(socketserver.ThreadingMixIn,socketserver.UnixStreamServer):
             raise
 
     def process_request_thread(self,request,client_address):
+        expired=threading.Event()
+        def expire():
+            expired.set()
+            try:request.shutdown(socket.SHUT_RDWR)
+            except OSError:pass # exact accepted socket, possibly already closed
+        timer=threading.Timer(REQUEST_TRANSPORT_SECONDS,expire)
+        timer.daemon=True
         try:
+            timer.start()
             super().process_request_thread(request,client_address)
         finally:
+            timer.cancel()
+            if timer.ident is not None:timer.join()
             self.client_slots.release()
+            if expired.is_set():
+                self.diagnostic.event("REQUEST_TRANSPORT_DEADLINE","request",level="error")
+
+    def handle_error(self,request,client_address):
+        # Do not log request content, raw exception or path on socket loss.
+        exc=sys.exc_info()[1]
+        code=("REQUEST_TRANSPORT_CLOSED" if isinstance(exc,(BrokenPipeError,ConnectionResetError,TimeoutError))
+              else "REQUEST_HANDLER_FAILED")
+        self.diagnostic.event(code,"request",level="error")
 
     def close_owned(self):
         self._stop.set()

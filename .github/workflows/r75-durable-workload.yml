@@ -11,7 +11,7 @@ permissions:
   contents: read
 jobs:
   actual-durable-workload:
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r75-durable-workload-owner-20261212'
+    if: github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'rdte/r75-durable-workload-owner-20261212' || github.event.pull_request.head.ref == 'rdte/r78-service-transport-convergence-20261213')
     strategy:
       fail-fast: false
       matrix:
