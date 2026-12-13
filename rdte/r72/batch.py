@@ -2,6 +2,7 @@
 R26 owns task state; Foundry owns events. No provider or native authority.
 """
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 import argparse
 import hashlib
 import json
@@ -20,7 +21,7 @@ MAX_CHILD_BYTES = 512*1024
 MAX_CHILD_TIME = 60
 SCOPE = "HOSTED_GENERATED_FOUR_TASK_TWO_WAVE_NOT_NATIVE"
 
-def collect_child(proc, journal, tr, context, observer, mode, spec, go):
+def collect_child(proc, journal, tr, context, observer, mode, spec, go, cancel_event=None):
     """Only the child's bound pipe can contribute worker events."""
     partial = {digest({"have":n,"total":len(spec["piece_sha1"]),
                       "info_sha1":spec["info_sha1"]}):n for n in (1,2)}
@@ -28,11 +29,18 @@ def collect_child(proc, journal, tr, context, observer, mode, spec, go):
     total, kill_pieces = 0, 0
     deadline = time.monotonic() + MAX_CHILD_TIME
     intervention = observed_recent_worker = False
+    external_intervention = False
     with selectors.DefaultSelector() as sel:
         sel.register(proc.stdout, selectors.EVENT_READ)
         while sel.get_map():
             require(time.monotonic() < deadline, "CHILD_DEADLINE")
             observer.heartbeat("runtime_realization")
+            if cancel_event is not None and cancel_event.is_set() and not external_intervention:
+                observer.event("cancel_requested","runtime_realization")
+                # Only this worker supervisor signals its own exact child.
+                # R26 terminal cancellation is committed AFTER observed retirement.
+                if proc.poll() is None:proc.terminate()
+                external_intervention=True
             for key, _ in sel.select(0.1):
                 data = os.read(key.fd, 65536)
                 if not data:
@@ -70,11 +78,18 @@ def collect_child(proc, journal, tr, context, observer, mode, spec, go):
     pulses = [r for r in rows if r["event"]=="worker_heartbeat"]
     progress = [r for r in rows if r["event"]=="progress"]
     terminals = [r for r in rows if r["event"]=="terminal"]
-    require(observed_recent_worker and pulses and progress, "CHILD_OBSERVATION_MISSING")
     waiting_pulses=[r for r in pulses if r["phase"]=="waiting" and
                     r["last_progress_age_ns"] is None]
-    require(len(waiting_pulses)>=2,"CHILD_WAITING_CADENCE_MISSING")
-    if mode=="complete":
+    if external_intervention:
+        # Early cancellation may legitimately precede first pulse or progress.
+        # An unrelated failed child is not positive cancellation evidence.
+        require(code==-15 or (code==0 and len(terminals)==1 and
+                terminals[0]["outcome"]=="completed"),"EXTERNAL_CANCEL_RETIREMENT_UNCERTAIN")
+    else:
+        require(observed_recent_worker and pulses and progress,"CHILD_OBSERVATION_MISSING")
+        require(len(waiting_pulses)>=2,"CHILD_WAITING_CADENCE_MISSING")
+    if external_intervention:pass
+    elif mode=="complete":
         require(code==0 and len(terminals)==1 and terminals[0]["outcome"]=="completed",
                 "CHILD_COMPLETION_REFUSED")
     else:
@@ -85,12 +100,16 @@ def collect_child(proc, journal, tr, context, observer, mode, spec, go):
             "worker_progress_events":len(progress),"waiting_pulses_without_progress":len(waiting_pulses),
             "observed_recent_worker":observed_recent_worker,
             "worker_terminal_reported":bool(terminals),
-            "first_worker_pulse_precedes_progress":pulses[0]["sequence"]<progress[0]["sequence"]}
+            "external_cancel_observed":external_intervention,
+            "first_worker_pulse_precedes_progress":bool(pulses and progress and
+                pulses[0]["sequence"]<progress[0]["sequence"])}
 
 def run_task(root, task, foundry, control, source, heartbeat=1, log_level="error",
-             *, enrolled=False, lease_fd=None):
+             *, enrolled=False, lease_fd=None, cancel_event=None, finalize_lock=None):
     gate(root, source)
     mode = mode_for(task)
+    require(cancel_event is None or (enrolled and mode=="complete" and finalize_lock is not None),
+            "EXTERNAL_CANCEL_SCOPE_REFUSED")
     pol = policy(heartbeat, log_level)
     own = root/task
     state, work = own/"state", own/"work"
@@ -158,25 +177,35 @@ def run_task(root, task, foundry, control, source, heartbeat=1, log_level="error
         if enrolled:
             from rdte.r75.custody import record_worker
             record_worker(root,task,source,proc.pid,lease_fd)
-        child=collect_child(proc,journal,tr,contexts[2],observer,mode,spec,go)
+        child=collect_child(proc,journal,tr,contexts[2],observer,mode,spec,go,cancel_event)
         retired=True
-        observer.event("retirement","retirement",outcome="completed",
-                       evidence_sha256=digest({"child_exit":child["child_exit"]}))
-        observer.event("terminal","retirement",outcome="completed")
-        validator.event("started","reconciliation")
-        if mode=="complete":
-            result=go("finish",attempt=1)
-            require(result["state"]=="VERIFIED" and result["digest"]==hashlib.sha256(raw).hexdigest(),
-                    "FINISH_MISMATCH")
-            expected="VERIFIED"
-            validator.event("verification","qualification",outcome="verified",evidence_sha256=digest(result))
-        elif mode=="crash":
-            require(not stage.exists(),"PARTIAL_STAGE_PRESENT")
-            require(go("recover-exclusive")["state"]=="UNKNOWN","CRASH_NOT_UNKNOWN")
-            expected="UNKNOWN"
-        else:
-            require(not stage.exists(),"CANCEL_STAGE_PRESENT")
-            expected="CANCELLED"
+        # Linearize completion vs accepted cancellation with the service owner.
+        # Never accept a cancel after VERIFIED, or report a retired child before wait().
+        with (finalize_lock if finalize_lock is not None else nullcontext()):
+            dynamic_cancel=cancel_event is not None and cancel_event.is_set()
+            if dynamic_cancel and not child["external_cancel_observed"]:
+                observer.event("cancel_requested","runtime_realization")
+            observer.event("retirement","retirement",outcome="completed",
+                           evidence_sha256=digest({"child_exit":child["child_exit"]}))
+            observer.event("terminal","retirement",outcome="completed")
+            validator.event("started","reconciliation")
+            if dynamic_cancel:
+                require(go("cancel")["state"]=="CANCELLED","EXTERNAL_CANCEL_FENCE")
+                # Retain any already-staged bytes, never publish or certify them.
+                expected="CANCELLED"
+            elif mode=="complete":
+                result=go("finish",attempt=1)
+                require(result["state"]=="VERIFIED" and result["digest"]==hashlib.sha256(raw).hexdigest(),
+                        "FINISH_MISMATCH")
+                expected="VERIFIED"
+                validator.event("verification","qualification",outcome="verified",evidence_sha256=digest(result))
+            elif mode=="crash":
+                require(not stage.exists(),"PARTIAL_STAGE_PRESENT")
+                require(go("recover-exclusive")["state"]=="UNKNOWN","CRASH_NOT_UNKNOWN")
+                expected="UNKNOWN"
+            else:
+                require(not stage.exists(),"CANCEL_STAGE_PRESENT")
+                expected="CANCELLED"
         reopened=go("status")
         require(reopened["state"]==expected and reopened["attempt"]==1,"REOPEN_DRIFT")
         go("claim",success=False)
