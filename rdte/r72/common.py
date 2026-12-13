@@ -10,6 +10,15 @@ TASKS = (("complete-a", "complete"), ("interrupted", "crash"),
          ("complete-b", "complete"), ("cancelled", "cancel"))
 MODES = dict(TASKS)
 ATTEMPT = "attempt-one"
+DYNAMIC_ID = re.compile(r"job-[0-9]{4}")
+
+def mode_for(task):
+    require(type(task) is str, "TASK_NOT_ENROLLED")
+    if task in MODES:
+        return MODES[task]
+    require(os.getenv("BTSE_R76_GENERATED_ONLY") == "1" and
+            DYNAMIC_ID.fullmatch(task), "TASK_NOT_ENROLLED")
+    return "complete"
 
 def gate(root, source):
     require(os.getenv("BTSE_R72_GENERATED_ONLY") == "1"
