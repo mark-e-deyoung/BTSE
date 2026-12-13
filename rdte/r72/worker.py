@@ -4,19 +4,20 @@ from pathlib import Path
 import sys
 import time
 from rdte.r67.functional_trace import digest, identities, upstream
-from rdte.r72.common import ATTEMPT, MODES, gate, policy
+from rdte.r72.common import ATTEMPT, MODES, gate, policy, mode_for
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--root", type=Path, required=True)
     p.add_argument("--foundry", type=Path, required=True)
     p.add_argument("--source", required=True)
-    p.add_argument("--task", choices=tuple(MODES), required=True)
+    p.add_argument("--task", required=True)
     p.add_argument("--heartbeat", type=int, required=True)
     p.add_argument("--log-level", required=True)
     p.add_argument("--lease-fd",type=int,default=None)
     a = p.parse_args()
     gate(a.root, a.source)
+    mode = mode_for(a.task)
     if a.lease_fd is not None:
         from rdte.r75.custody import validate_lease
         validate_lease(a.root.parent.parent,a.lease_fd)
@@ -43,7 +44,7 @@ def main():
         report = run_loopback(a.root, files, on_progress=progress,
             on_poll=lambda: emitter.heartbeat("runtime_realization"),
             fixture_upload_limit=256*1024,
-            fixture_piece_window=None if MODES[a.task]=="complete" else 2)
+            fixture_piece_window=None if mode=="complete" else 2)
         emitter.event("evidence", "qualification", evidence_sha256=digest({
             "verified_bytes":report["verified_bytes"],"staged_sha256":report["staged_sha256"]}))
         emitter.event("terminal", "qualification", outcome="completed")

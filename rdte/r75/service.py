@@ -4,6 +4,7 @@ No new queue state machine: enrollment metadata binds immutable fixture/source;
 R26 owns queued/running/verified/cancelled/unknown. No real HLIB grant or egress.
 """
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 import argparse
 import hashlib
 import json
@@ -12,7 +13,7 @@ import sys
 from rdte.r67.functional_trace import require, run_go, Refused
 from rdte.r68.status import snapshot
 from rdte.r72.batch import run_task
-from rdte.r72.common import ATTEMPT, TASKS, MODES, gate, policy
+from rdte.r72.common import ATTEMPT, TASKS, MODES, gate, policy, mode_for
 from rdte.r75.custody import (LOCK, PROTOCOL, SCHEMA, owner_lease, validate_lease,
     validate_enrollment, proc_occurrence, write_once, write_json, load_json, syncdir)
 
@@ -21,10 +22,11 @@ def go(root,task,control,command,*,attempt=0,success=True):
     return run_go(control,own/"state",own/"manifest.json",own/"work"/"staging",
                   command,attempt=attempt,success=success,request=task)
 
-def admit(root,task,control,source):
+def admit(root,task,control,source,*,lease_fd=None):
     gate(root,source)
-    require(task in MODES,"TASK_NOT_ENROLLED")
-    with owner_lease(root):
+    mode = mode_for(task)
+    with (owner_lease(root) if lease_fd is None else nullcontext(lease_fd)) as fd:
+        validate_lease(root,fd)
         own=root/task
         if own.exists() or own.is_symlink():
             validate_enrollment(root,task,source)
@@ -41,7 +43,7 @@ def admit(root,task,control,source):
         require(receipt["state"]=="QUEUED" and receipt["attempt"]==0,"ADMISSION_DRIFT")
         write_json(own/"admission-receipt.json",receipt)
         write_json(own/"enrollment.json",{"schema":SCHEMA,"source":source,
-            "task":task,"mode":MODES[task],"manifest_sha256":hashlib.sha256(raw).hexdigest(),
+            "task":task,"mode":mode,"manifest_sha256":hashlib.sha256(raw).hexdigest(),
             "admission_sha256":hashlib.sha256((own/"admission-receipt.json").read_bytes()).hexdigest(),
             "lease_protocol":PROTOCOL})
         return {"task":task,"state":"QUEUED","attempt":0,"idempotent":False,

@@ -13,7 +13,7 @@ import sys
 import time
 from rdte.r67.functional_trace import digest, identities, require, run_go, upstream
 from rdte.r68.status import snapshot
-from rdte.r72.common import ATTEMPT, TASKS, MODES, gate, policy
+from rdte.r72.common import ATTEMPT, TASKS, MODES, gate, policy, mode_for
 
 MAX_LINE = 16384
 MAX_CHILD_BYTES = 512*1024
@@ -90,9 +90,8 @@ def collect_child(proc, journal, tr, context, observer, mode, spec, go):
 def run_task(root, task, foundry, control, source, heartbeat=1, log_level="error",
              *, enrolled=False, lease_fd=None):
     gate(root, source)
-    require(task in MODES, "TASK_NOT_ENROLLED")
+    mode = mode_for(task)
     pol = policy(heartbeat, log_level)
-    mode = MODES[task]
     own = root/task
     state, work = own/"state", own/"work"
     if enrolled:

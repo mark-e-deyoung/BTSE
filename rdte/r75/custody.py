@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import stat
 from rdte.r67.functional_trace import require
-from rdte.r72.common import MODES
+from rdte.r72.common import mode_for
 
 LOCK=".r75-owner.lock"
 PROTOCOL="INHERITED_OPEN_FILE_DESCRIPTION_V1"
@@ -94,7 +94,7 @@ def record_worker(root,task,source,pid,fd):
         "lease_protocol":PROTOCOL})
 
 def validate_enrollment(root,task,source):
-    require(task in MODES,"TASK_NOT_ENROLLED")
+    mode = mode_for(task)
     own=root/task
     for p in (own,own/"state",own/"work"):private_dir(p)
     path=own/"manifest.json";private_file(path)
@@ -104,7 +104,7 @@ def validate_enrollment(root,task,source):
     digest=lambda b:hashlib.sha256(b).hexdigest()
     require(set(d)=={"schema","source","task","mode","manifest_sha256","admission_sha256","lease_protocol"}
         and d["schema"]==SCHEMA and d["source"]==source and d["task"]==task and
-        d["mode"]==MODES[task] and d["lease_protocol"]==PROTOCOL and
+        d["mode"]==mode and d["lease_protocol"]==PROTOCOL and
         d["manifest_sha256"]==digest(path.read_bytes()) and
         d["admission_sha256"]==digest((own/"admission-receipt.json").read_bytes()),
         "ENROLLMENT_RECONCILIATION_REQUIRED")
