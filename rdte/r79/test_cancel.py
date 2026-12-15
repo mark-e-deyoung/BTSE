@@ -72,6 +72,13 @@ class Routine(Fixtures):
         self.assertEqual(self.call("GET","/healthz")[1]["active"],0)
         self.stop()
         self.retain(names)
+        for name in names:
+            for path in (self.root/name/"prelaunch.json",self.root/name/"state"/"tasks.json"):
+                if name==names[2] and path.name=="prelaunch.json":
+                    self.assertFalse(path.exists())
+                    continue
+                self.assertLessEqual(path.stat().st_size,1024*1024)
+                (self.out/(name+"-"+path.name)).write_bytes(path.read_bytes())
         for name in (names[0],names[2]):
             (self.out/(name+"-cancel-request.json")).write_bytes((self.root/name/"cancel-request.json").read_bytes())
         (self.out/"cancel-routine.json").write_text(json.dumps({
@@ -106,8 +113,14 @@ class Guards(Fixtures):
                 o.admission("job-0002")
                 write_json(self.root/"job-0002"/"cancel-request.json",
                     {"schema":"btse-r79-cancel-intent/v1","task":"job-0002","source":"a"*40})
+                for i,name in enumerate(("prelaunch.json","worker-binding.pending","recovery.pending"),3):
+                    task=f"job-{i:04d}"
+                    o.admission(task)
+                    (self.root/task/name).write_bytes(b"partial")
+                    with self.assertRaisesRegex(ValueError,"EXPLICIT_RECOVERY_REQUIRED"):
+                        o.request_cancel(task)
                 o.tick()
                 self.assertEqual(o.health()["active"],0)
-                self.assertEqual(o.health()["reconciliation_required"],["job-0001","job-0002"])
+                self.assertEqual(o.health()["reconciliation_required"],[f"job-{i:04d}" for i in range(1,6)])
                 self.assertEqual(o.task_status("job-0002")["state"],"QUEUED")
             finally:o.close()

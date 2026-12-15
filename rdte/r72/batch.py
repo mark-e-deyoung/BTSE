@@ -114,7 +114,7 @@ def run_task(root, task, foundry, control, source, heartbeat=1, log_level="error
     own = root/task
     state, work = own/"state", own/"work"
     if enrolled:
-        from rdte.r75.custody import validate_lease, validate_enrollment
+        from rdte.r75.custody import validate_lease, validate_enrollment, record_launch, dispatch_evidence
         validate_lease(root,lease_fd)
         enrollment=validate_enrollment(root,task,source)
     else:
@@ -129,7 +129,7 @@ def run_task(root, task, foundry, control, source, heartbeat=1, log_level="error
     expected_manifest=(json.dumps(spec,sort_keys=True)+"\n").encode()
     if enrolled:
         require(manifest_path.read_bytes()==expected_manifest,"ENROLLED_MANIFEST_DRIFT")
-        require(not ledger.exists() and not anchor.exists() and not stage.exists(),
+        require(not dispatch_evidence(own),
                 "ENROLLED_EFFECT_RECONCILIATION_REQUIRED")
     else:
         manifest_path.write_bytes(expected_manifest)
@@ -171,12 +171,14 @@ def run_task(root, task, foundry, control, source, heartbeat=1, log_level="error
         cmd=[sys.executable,"-m","rdte.r72.worker",
             "--root",str(work),"--foundry",str(foundry),"--source",source,
             "--task",task,"--heartbeat",str(heartbeat),"--log-level",log_level]
-        if enrolled: cmd += ["--lease-fd",str(lease_fd)]
+        if enrolled:
+            cmd += ["--lease-fd",str(lease_fd)]
+            launch=record_launch(root,task,source,claim["attempt"],lease_fd)
         proc=subprocess.Popen(cmd,stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                               bufsize=0,pass_fds=(lease_fd,) if enrolled else ())
         if enrolled:
             from rdte.r75.custody import record_worker
-            record_worker(root,task,source,proc.pid,lease_fd)
+            record_worker(root,task,source,proc.pid,lease_fd,launch)
         child=collect_child(proc,journal,tr,contexts[2],observer,mode,spec,go,cancel_event)
         retired=True
         # Linearize completion vs accepted cancellation with the service owner.
