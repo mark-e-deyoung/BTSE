@@ -222,12 +222,27 @@ class ServiceHandler(Handler):
                 code="ADMISSION_RECONCILIATION_REQUIRED"
             return self.reply(409,{"error":code})
 
+from rdte.r81.restart import reclaim, publish
+
 class Service(UnixServer):
     def __init__(self,owner,token,diagnostics):
         self.owner=owner
         require(type(token) is str and 24<=len(token)<=256 and
                 all(33<=ord(c)<=126 for c in token),"LOCAL_TOKEN_REFUSED")
+        reclaim(owner.root,owner.fd,owner.source)
         super().__init__(owner.root/"btse-r76.sock",{},owner.control,owner.foundry,token,diagnostics)
+
+        try:
+            publish(owner.root,owner.fd,owner.source,self.socket_inode)
+        except BaseException:
+            self.server_close()
+            raise
+
+    def close_owned(self):
+        from rdte.r81.restart import PROOF
+        super().close_owned()
+        if not os.path.lexists(self.sockpath):
+            (self.sockpath.parent/PROOF).unlink()
 
     def finish_request(self,request,client_address):
         ServiceHandler(request,client_address,self)
