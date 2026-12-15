@@ -1,6 +1,7 @@
 """Generated loopback only. Process exits occur solely inside test subprocesses."""
 import json
 import subprocess
+import time
 from rdte.r75.test_service import Fixtures, Routine, OwnerDeath as Death
 
 def crash(case, op, task, marker):
@@ -28,7 +29,11 @@ class Crash(Fixtures):
                 self.call("admit",task)
                 crash(self,"dispatch",task,marker)
                 self.assertFalse((self.root/task/"worker-binding.json").exists())
-                self.call("recover",task,success=False)
+                deadline=time.monotonic()+15
+                while self.call("recover",task,success=False)=="CONTROLLER_LEASE_BUSY":
+                    self.assertLess(time.monotonic(),deadline,"inherited lease did not retire")
+                    time.sleep(.1)
+                self.assertFalse((self.root/task/"worker-binding.json").exists())
                 self.assertEqual(self.call("status",task)["state"],"RUNNING")
                 self.assertEqual(self.call("dispatch",task,success=False),"TASK_NOT_QUEUED")
                 self.assertFalse((self.root/task/"recovery.json").exists())
