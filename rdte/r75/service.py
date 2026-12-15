@@ -91,7 +91,7 @@ def recover(root,task,control,source):
     with owner_lease(root) as fd:
         validate_enrollment(root,task,source)
         row=go(root,task,control,"status")
-        require(row["state"]=="RUNNING","NO_RUNNING_CLAIM_TO_RECONCILE")
+        require(row["state"] in ("RUNNING","UNKNOWN"),"NO_RUNNING_CLAIM_TO_RECONCILE")
         own=root/task
         b=load_json(own/"worker-binding.json")
         dev,ino=validate_lease(root,fd)
@@ -106,17 +106,22 @@ def recover(root,task,control,source):
         occ=proc_occurrence(b["pid"])
         require(occ is None or occ["start_ticks"]!=b["start_ticks"] or occ["state"]=="Z",
                 "PRIOR_OWNED_CHILD_NOT_RETIRED")
-        require(not (own/"recovery.json").exists(),"RECOVERY_ALREADY_RECORDED")
-        # No prior live inheritor remains. Preserve all prior bytes; UNKNOWN is sticky.
+        out={"task":task,"state":"UNKNOWN","attempt":row["attempt"],
+             "prior_child_retired":True,"lease_reacquired":True,
+             "retry_authorized":False,"native_admission":False,
+             "history":"UNRECONCILED_OR_NOT_STARTED"}
+        receipt=own/"recovery.json"
+        if row["state"]=="UNKNOWN":
+            require(receipt.exists(),"UNKNOWN_RECEIPT_MISSING")
+            require(json.dumps(load_json(receipt),sort_keys=True)==json.dumps(out,sort_keys=True),
+                    "UNKNOWN_RECEIPT_DRIFT")
+            return out
+        require(not receipt.exists() and not receipt.is_symlink(),"RECOVERY_ALREADY_RECORDED")
         rec=go(root,task,control,"recover-exclusive")
         require(rec["state"]=="UNKNOWN" and rec["attempt"]==row["attempt"],
                 "RECOVERY_STATE_DRIFT")
         go(root,task,control,"claim",success=False)
-        out={"task":task,"state":"UNKNOWN","attempt":rec["attempt"],
-             "prior_child_retired":True,"lease_reacquired":True,
-             "retry_authorized":False,"native_admission":False,
-             "history":"UNRECONCILED_OR_NOT_STARTED"}
-        write_json(own/"recovery.json",out)
+        write_json(receipt,out)
         return out
 
 def main():
