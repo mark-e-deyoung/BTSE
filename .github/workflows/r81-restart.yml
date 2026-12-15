@@ -1,0 +1,76 @@
+name: R81 unattended socket restart
+on:
+  pull_request:
+    types: [opened, synchronize]
+    paths:
+      - 'rdte/r81/**'
+      - 'rdte/r75/**'
+      - 'rdte/r76/**'
+      - 'rdte/r79/**'
+      - 'rdte/r72/common.py'
+      - 'rdte/r72/batch.py'
+      - 'rdte/r72/worker.py'
+      - '.github/workflows/r81-restart.yml'
+permissions:
+  contents: read
+jobs:
+  actual-durable-workload:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'rdte/r81-unattended-restart-20261215'
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [Socket, Dynamic, Cancellation, ReceiptGap]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: SemperSupra/truenas-app-foundry
+          ref: add46309865bb630c5ab273fffe8a5576b89b615
+          path: foundry-source
+          persist-credentials: false
+      - name: Native libtorrent for generated fixtures only
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-libtorrent iproute2
+      - name: Exact source and existing Go R26 bridge
+        run: |
+          set -euo pipefail
+          mkdir -p bin evidence
+          git rev-parse HEAD > evidence/source.txt
+          git -C foundry-source rev-parse HEAD > evidence/foundry-source.txt
+          test "$(cat evidence/foundry-source.txt)" = add46309865bb630c5ab273fffe8a5576b89b615
+          GO111MODULE=off GOPROXY=off GOSUMDB=off CGO_ENABLED=0 go build -trimpath -o bin/btse-r66-control ./rdte/r66/control
+      - name: Actual separate-process workload and owned retirement qualification
+        env:
+          R75_LANE: ${{ matrix.lane }}
+        run: |
+          set -euo pipefail
+          export BTSE_R72_GENERATED_ONLY=1 BTSE_R66_GENERATED_ONLY=1 BTSE_R68_STATUS_VIEW=1
+          export BTSE_R75_CONTROL="$PWD/bin/btse-r66-control" BTSE_R75_FOUNDRY="$PWD/foundry-source"
+          export BTSE_R75_SOURCE="$(git rev-parse HEAD)" BTSE_R75_EVIDENCE_DIR="$PWD/evidence" PYTHONPATH="$PWD"
+          export BTSE_R76_GENERATED_ONLY=1 BTSE_R76_CONTROL="$BTSE_R75_CONTROL" BTSE_R76_FOUNDRY="$BTSE_R75_FOUNDRY"
+          export BTSE_R76_SOURCE="$BTSE_R75_SOURCE" BTSE_R76_EVIDENCE_DIR="$BTSE_R75_EVIDENCE_DIR"
+          sudo --preserve-env=BTSE_R76_GENERATED_ONLY,BTSE_R76_CONTROL,BTSE_R76_FOUNDRY,BTSE_R76_SOURCE,BTSE_R76_EVIDENCE_DIR,BTSE_R72_GENERATED_ONLY,BTSE_R66_GENERATED_ONLY,BTSE_R68_STATUS_VIEW,BTSE_R75_CONTROL,BTSE_R75_FOUNDRY,BTSE_R75_SOURCE,BTSE_R75_EVIDENCE_DIR,PYTHONPATH,R75_LANE unshare --net bash -c '
+            set -euo pipefail
+            ip link set lo up
+            test "$(ip -o link show | wc -l)" -eq 1
+            test -z "$(ip route show)"
+            case "$R75_LANE" in
+              Socket) /usr/bin/python3 -m unittest -v rdte.r81.test_restart.Guards ;;
+              Dynamic) /usr/bin/python3 -m unittest -v rdte.r80.test_dynamic.Dynamic ;;
+              Cancellation) /usr/bin/python3 -m unittest -v rdte.r79.test_cancel.Routine rdte.r79.test_cancel.Guards ;;
+              *) /usr/bin/python3 -m unittest -v "rdte.r80.test_recovery.$R75_LANE" ;;
+            esac
+          ' 2>&1 | tee evidence/tests.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r81-${{ matrix.lane }}
+          path: evidence/
+          retention-days: 7

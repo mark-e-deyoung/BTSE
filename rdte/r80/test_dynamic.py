@@ -77,16 +77,7 @@ class Dynamic(Fixtures):
         journal = (own/"foundry.jsonl").read_bytes()
         binding = (own/"worker-binding.json").read_bytes()
         prelaunch = (own/"prelaunch.json").read_bytes()
-        # SIGKILL leaves a socket. Only the test fixture removes its witnessed
-        # inode, after both processes retire and the original lease is available.
-        with owner_lease(self.root):
-            stale = sock.lstat()
-            self.assertTrue(stat.S_ISSOCK(stale.st_mode))
-            self.assertEqual(stale.st_uid, os.geteuid())
-            self.assertTrue(os.path.samestat(original, stale))
-            sock.unlink()
-            self.assertFalse(os.path.lexists(sock))
-
+        self.assertTrue(os.path.samestat(original, sock.lstat()))
         recovered = self.cli("recover", task)
         self.assertEqual(recovered["source"], self.source)
         self.assertEqual(recovered["binding_sha256"], hashlib.sha256(binding).hexdigest())
@@ -112,7 +103,14 @@ class Dynamic(Fixtures):
             self.assertEqual(completed["attempt"], 1)
             self.wait(lambda: self.call("GET", "/healthz")[1]["active"] == 0)
             self.assertEqual(self.call("GET", "/v1/tasks/"+task+"/status"), (200, frozen))
-            self.stop()
+            if restart == 0:
+                self.process.kill()
+                self.process.wait(timeout=5)
+                self.process = None
+                self.assertTrue(sock.is_socket())
+            else:
+                self.stop()
+                self.assertFalse(os.path.lexists(sock))
             self.assertEqual((own/"state"/"tasks.json").read_bytes(), tombstone)
             self.assertEqual((own/"prelaunch.json").read_bytes(), prelaunch)
             self.assertEqual((own/"worker-binding.json").read_bytes(), binding)
@@ -128,7 +126,7 @@ class Dynamic(Fixtures):
         (self.out/"dynamic.json").write_text(json.dumps({
             "classification": "HOSTED_DYNAMIC_OFFLINE_RECOVERY_NOT_NATIVE",
             "source": self.source, "child_lease_blocked_recovery": True,
-            "owned_child_pidfd_retired": True, "fixture_socket_cleanup": "MATCHED_INODE_UNDER_LEASE",
+            "owned_child_pidfd_retired": True, "fixture_socket_cleanup": False, "cold_restarts": 2,
             "restarts": 2, "states": {task: frozen, other: completed},
             "original_journal_sha256": hashlib.sha256(journal).hexdigest(),
             "native_admission": False, "retry_authorized": False,
