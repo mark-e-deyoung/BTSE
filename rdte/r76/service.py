@@ -17,7 +17,7 @@ from rdte.r67.functional_trace import require, upstream, Refused
 from rdte.r70.service import UnixServer, Handler, Diagnostics, Refused as HTTPRefused
 from rdte.r72.batch import run_task
 from rdte.r72.common import DYNAMIC_ID, gate, policy
-from rdte.r75.custody import owner_lease, validate_enrollment, validate_lease, write_json, load_json
+from rdte.r75.custody import owner_lease, validate_enrollment, validate_lease, write_json, load_json, dispatch_evidence
 from rdte.r75.service import admit, go, status
 
 MAX_TASKS = 8
@@ -100,8 +100,7 @@ class Owner:
                         "request_accepted":True,"native_admission":False,"retry_authorized":False}
             require(state=="QUEUED","EXPLICIT_RECOVERY_REQUIRED")
             own=self.root/task
-            require(not any((own/p).exists() or (own/p).is_symlink() for p in
-                    ("foundry.jsonl","anchor.json","worker-binding.json","work/staging")),
+            require(not dispatch_evidence(own),
                     "EXPLICIT_RECOVERY_REQUIRED")
             created=self.cancel_intent(task)
             require(go(self.root,task,self.control,"cancel")["state"]=="CANCELLED","CANCEL_FENCE")
@@ -138,8 +137,7 @@ class Owner:
                     own=self.root/name
                     # A queued record with partial dispatch evidence is
                     # reconciliation-required, not permission to replay.
-                    if any((own/p).exists() or (own/p).is_symlink() for p in
-                           ("foundry.jsonl","anchor.json","worker-binding.json","work/staging")):
+                    if dispatch_evidence(own):
                         self.refusals.add(name)
                         continue
                     if (own/"cancel-request.json").exists() or (own/"cancel-request.json").is_symlink():

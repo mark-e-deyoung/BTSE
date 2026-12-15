@@ -15,7 +15,8 @@ from rdte.r68.status import snapshot
 from rdte.r72.batch import run_task
 from rdte.r72.common import ATTEMPT, TASKS, MODES, gate, policy, mode_for
 from rdte.r75.custody import (LOCK, PROTOCOL, SCHEMA, owner_lease, validate_lease,
-    validate_enrollment, proc_occurrence, write_once, write_json, load_json, syncdir)
+    validate_enrollment, write_once, write_json, load_json, syncdir,
+    retired_binding, canonical, present, publish)
 
 def go(root,task,control,command,*,attempt=0,success=True):
     own=root/task
@@ -93,35 +94,39 @@ def recover(root,task,control,source):
         row=go(root,task,control,"status")
         require(row["state"] in ("RUNNING","UNKNOWN"),"NO_RUNNING_CLAIM_TO_RECONCILE")
         own=root/task
-        b=load_json(own/"worker-binding.json")
-        dev,ino=validate_lease(root,fd)
-        require(set(b)=={"schema","source","task","pid","start_ticks","parent_pid",
-                    "lease_device","lease_inode","lease_protocol"} and
-                b["schema"]=="btse-r75-child-binding/v1" and b["source"]==source and
-                b["task"]==task and b["lease_protocol"]==PROTOCOL and
-                (b["lease_device"],b["lease_inode"])==(dev,ino),
-                "WORKER_BINDING_REFUSED")
-        require(type(b["start_ticks"]) is int and b["start_ticks"]>0,
-                "WORKER_BINDING_REFUSED")
-        occ=proc_occurrence(b["pid"])
-        require(occ is None or occ["start_ticks"]!=b["start_ticks"] or occ["state"]=="Z",
-                "PRIOR_OWNED_CHILD_NOT_RETIRED")
-        out={"task":task,"state":"UNKNOWN","attempt":row["attempt"],
+        require(row["attempt"]==1 and row["verified_bytes"]==0 and not row.get("digest"),
+                "RECOVERY_STATE_DRIFT")
+        receipt,pending=own/"recovery.json",own/"recovery.pending"
+        if present(own/"worker-binding.pending"):
+            require(row["state"]=="RUNNING" and not present(receipt) and not present(pending),
+                    "PUBLICATION_CONFLICT")
+        binding=retired_binding(root,task,source,row["attempt"],fd)
+        out={"schema":"btse-generated-recovery/v2","task":task,"source":source,
+             "binding_sha256":binding,"state":"UNKNOWN","attempt":row["attempt"],
              "prior_child_retired":True,"lease_reacquired":True,
              "retry_authorized":False,"native_admission":False,
              "history":"UNRECONCILED_OR_NOT_STARTED"}
-        receipt=own/"recovery.json"
-        if row["state"]=="UNKNOWN":
-            require(receipt.exists(),"UNKNOWN_RECEIPT_MISSING")
-            require(json.dumps(load_json(receipt),sort_keys=True)==json.dumps(out,sort_keys=True),
-                    "UNKNOWN_RECEIPT_DRIFT")
+        if present(receipt):
+            require(row["state"]=="UNKNOWN","RECOVERY_ALREADY_RECORDED")
+            require(not present(pending),"PUBLICATION_CONFLICT")
+            require(canonical(load_json(receipt))==canonical(out),"UNKNOWN_RECEIPT_DRIFT")
             return out
-        require(not receipt.exists() and not receipt.is_symlink(),"RECOVERY_ALREADY_RECORDED")
-        rec=go(root,task,control,"recover-exclusive")
-        require(rec["state"]=="UNKNOWN" and rec["attempt"]==row["attempt"],
+        # The intent is never a terminal result. Only R26 can authorize
+        # publication, and a missing intent cannot be inferred from UNKNOWN.
+        if present(pending):
+            require(canonical(load_json(pending))==canonical(out),"UNKNOWN_RECEIPT_DRIFT")
+        else:
+            require(row["state"]=="RUNNING","UNKNOWN_RECEIPT_MISSING")
+            write_json(pending,out)
+        if row["state"]=="RUNNING":
+            rec=go(root,task,control,"recover-exclusive")
+            require(rec["state"]=="UNKNOWN" and rec["attempt"]==row["attempt"],
+                    "RECOVERY_STATE_DRIFT")
+        committed=go(root,task,control,"status")
+        require(committed["state"]=="UNKNOWN" and committed["attempt"]==row["attempt"]
+                and committed["verified_bytes"]==0 and not committed.get("digest"),
                 "RECOVERY_STATE_DRIFT")
-        go(root,task,control,"claim",success=False)
-        write_json(receipt,out)
+        publish(own,"recovery")
         return out
 
 def main():
@@ -131,11 +136,15 @@ def main():
     p.add_argument("--control",type=Path,required=True)
     p.add_argument("--foundry",type=Path,required=True)
     p.add_argument("--source",required=True)
-    p.add_argument("--task",choices=tuple(MODES))
+    p.add_argument("--task")
     p.add_argument("--heartbeat",type=int,default=1)
     a=p.parse_args()
     try:
         require(a.op=="drain" or a.task is not None,"TASK_REQUIRED")
+        if a.task is not None and a.task not in MODES:
+            # Offline reconciliation of already enrolled generated jobs only.
+            require(a.op in ("status","recover"),"TASK_NOT_ENROLLED")
+            mode_for(a.task)
         if a.op=="admit":result=admit(a.root,a.task,a.control,a.source)
         elif a.op in ("dispatch","drain"):result=dispatch(a.root,a.foundry,a.control,
             a.source,a.task if a.op=="dispatch" else None,a.heartbeat)
