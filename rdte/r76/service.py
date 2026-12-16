@@ -256,13 +256,16 @@ class Service(UnixServer):
     def finish_request(self,request,client_address):
         ServiceHandler(request,client_address,self)
 
-def main():
+def arguments():
     p=argparse.ArgumentParser(description=__doc__)
     for name in ("root","foundry","control"):p.add_argument("--"+name,type=Path,required=True)
     p.add_argument("--source",required=True)
     p.add_argument("--heartbeat",type=int,default=1)
     p.add_argument("--verbosity",choices=("error","info","debug"),default="info")
-    a=p.parse_args()
+    return p.parse_args()
+
+def main():
+    a=arguments()
     try:
         gate(a.root,a.source)
         with owner_lease(a.root) as fd:
