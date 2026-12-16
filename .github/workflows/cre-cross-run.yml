@@ -1,0 +1,45 @@
+name: CRE cross-run qualification
+on:
+  push:
+    branches: [qualification/observer-replay-20261216]
+    paths: ['.github/workflows/cre-cross-run.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: SemperSupra/qemu-cre
+          ref: 5a6c85cad54d7a118aaee65e1a94622b21a50849
+          path: cre
+          persist-credentials: false
+      - name: Build public observer
+        run: |
+          test -c /dev/kvm
+          cd cre
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/observer" ./cmd/creqmp
+      - name: Package only the public observer
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends umoci
+          cd "$RUNNER_TEMP"
+          sudo umoci init --layout bundle
+          sudo umoci new --image bundle:observer
+          sudo umoci unpack --image bundle:observer work
+          sudo install -m 755 observer work/rootfs/observer
+          sudo umoci repack --image bundle:observer work
+          sudo umoci gc --layout bundle
+          sudo tar -cf observer.tar bundle
+          sha256sum observer.tar observer
+          sudo cat bundle/index.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cre-oci
+          path: ${{ runner.temp }}/observer.tar
+          retention-days: 1
+          if-no-files-found: error
