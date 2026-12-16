@@ -51,7 +51,7 @@ class Owner:
         self.inventory_limit=MAX_TASKS
         if self.rolling:
             profile=os.getenv("BTSE_ROLLING_LIMIT","24")
-            require(profile in ("24","40"),"ROLLING_LIMIT_REFUSED")
+            require(profile in ("24","40","64"),"ROLLING_LIMIT_REFUSED")
             self.inventory_limit=int(profile)
         self.retained=set()
         if self.rolling:
@@ -73,6 +73,9 @@ class Owner:
             require(row["state"]=="VERIFIED" and row["history"]=="HISTORICAL_ONLY"
                     and row["attempt"]==1 and row["verified_bytes"]>0,
                     "ENROLLMENT_RECONCILIATION_REQUIRED")
+            if os.getenv("BTSE_R90_RECLAIM_FIXTURE")=="1":
+                from rdte.r90.retention import reclaim
+                reclaim(self.root, self.fd, self.source, task, row)
             self.retained.add(task)
 
     def inventory(self):

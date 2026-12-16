@@ -11,7 +11,7 @@ cleanup() {
 trap cleanup EXIT
 mkdir -p build/app/foundry/tools
 cp bin/btse-r66-control build/app/
-cp --parents rdte/{r65/test_full_transfer,r67/functional_trace,r68/status,r70/service,r72/common,r72/batch,r72/worker,r75/service,r75/custody,r76/service,r81/restart,r84/supervisor}.py build/app/
+cp --parents rdte/{r65/test_full_transfer,r67/functional_trace,r68/status,r70/service,r72/common,r72/batch,r72/worker,r75/service,r75/custody,r76/service,r81/restart,r84/supervisor,r90/retention}.py build/app/
 cp foundry-source/tools/foundry_operation_{events,trace,journal}.py build/app/foundry/tools/
 # Package distribution-owned runtime files only. No package fetch in the build.
 mkdir -p build/runtime
@@ -26,14 +26,19 @@ ln -s python3.12 build/runtime/usr/bin/python3
 ldd /usr/bin/python3.12 /usr/lib/python3.12/lib-dynload/*.so /usr/lib/python3/dist-packages/libtorrent*.so |
   awk '$2=="=>" && index($3,"/")==1 {print $3}' | sort -u |
   while read -r lib; do cp -L --parents "$(realpath -s "$lib" | sed 's|^/lib/|/usr/lib/|')" build/runtime; done
-docker pull ubuntu:24.04
-base=$(docker image inspect --format '{{index .RepoDigests 0}}' ubuntu:24.04)
+base=ubuntu@sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18
+docker pull "$base"
+find build -exec touch -h -d @1700000000 {} +
+(cd build && find . -type f -print0 | sort -z | xargs -0 sha256sum) >evidence/build-inputs.txt
 echo "$base" >evidence/base.txt
 source_sha=$(cat evidence/source.txt)
-docker build --network none --build-arg BASE="$base" --build-arg REVISION="$source_sha" -t "$image" -f rdte/r89/Containerfile build
-id=$(docker image inspect --format '{{.Id}}' "$image")
-echo "$id" >evidence/image.txt
-docker save -o "$RUNNER_TEMP/r89.tar" "$image"
+docker build --network none --provenance=false --build-arg SOURCE_DATE_EPOCH=1700000000 --build-arg BASE="$base" --build-arg REVISION="$source_sha" -t "$image" -f rdte/r89/Containerfile build
+docker image inspect --format '{{.Id}}' "$image" >evidence/raw-image.txt
+docker save -o "$RUNNER_TEMP/raw.tar" "$image"
+base_layer=$(docker image inspect --format '{{index .RootFS.Layers 0}}' "$base")
+python3 -I rdte/r90/normalize.py "$RUNNER_TEMP/raw.tar" "$RUNNER_TEMP/r89.tar" "$base_layer" "$source_sha" >evidence/image.txt
+id=$(cat evidence/image.txt)
+rm "$RUNNER_TEMP/raw.tar"
 sha256sum "$RUNNER_TEMP/r89.tar" | cut -d' ' -f1 >evidence/archive.txt
 docker image rm "$image"
 docker load -i "$RUNNER_TEMP/r89.tar"
@@ -42,7 +47,7 @@ test "$(docker image inspect --format '{{.Id}}' "$image")" = "$id"
 sudo chown 10001:10001 "$state"
 for phase in 1 2 3; do
   export BTSE_R76_LOCAL_TOKEN=$(openssl rand -hex 32)
-  docker run --name btse-r89 --network none --read-only --user 10001:10001 --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 --memory 768m --cpus 2 --tmpfs /tmp:rw,noexec,nosuid,size=64m --mount type=bind,source="$state",target=/state -e BTSE_R76_LOCAL_TOKEN -d "$id" --source "$source_sha"
+  docker run --name btse-r89 --network none --read-only --user 10001:10001 --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 --memory 768m --cpus 2 --tmpfs /tmp:rw,noexec,nosuid,size=64m --mount type=bind,source="$state",target=/state -e BTSE_R76_LOCAL_TOKEN -e BTSE_R90_RECLAIM_FIXTURE=1 -d "$id" --source "$source_sha"
   docker inspect --format '{{.HostConfig.NetworkMode}} {{.HostConfig.ReadonlyRootfs}} {{.Config.User}} {{.HostConfig.Privileged}}' btse-r89 >"evidence/isolation-$phase.txt"
   test "$(cat "evidence/isolation-$phase.txt")" = "none true 10001:10001 false"
   sudo --preserve-env=BTSE_R76_LOCAL_TOKEN python3 rdte/r89/probe.py "$state" "$phase" >"evidence/health-$phase.json"
