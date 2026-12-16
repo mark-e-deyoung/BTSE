@@ -13,33 +13,24 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          repository: SemperSupra/qemu-cre
-          ref: 5a6c85cad54d7a118aaee65e1a94622b21a50849
-          path: cre
+          repository: SemperSupra/truenas-app-foundry
+          ref: b72347202e1fe747173807e73f5788e26334e3bc
           persist-credentials: false
-      - name: Build public observer
+      - name: Restore pinned public OCI payload
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          test -c /dev/kvm
-          cd cre
-          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/observer" ./cmd/creqmp
-      - name: Package only the public observer
+          set -euo pipefail
+          gh run download 49680300500 --repo mark-e-deyoung/BTSE --name cre-oci --dir "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          echo "cf284ecb3f63a256f78d0802f70d0db3d2bd0ef715f16e636aa979270b6e388d  observer.tar" | sha256sum -c -
+          tar -xf observer.tar
+          test "$(jq -r '.manifests[0].digest' bundle/index.json)" = sha256:2dbdbdeb2bd98533adfacd7efc82e2e0aa8a662d4a10ed04cfb7ca3cf1cccfc3
+      - name: Verify executable and test two isolated KVM overlays
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends umoci
-          cd "$RUNNER_TEMP"
-          sudo umoci init --layout bundle
-          sudo umoci new --image bundle:observer
-          sudo umoci unpack --image bundle:observer work
-          sudo install -m 755 observer work/rootfs/observer
-          sudo umoci repack --image bundle:observer work
-          sudo umoci gc --layout bundle
-          sudo tar -cf observer.tar bundle
-          sha256sum observer.tar observer
-          sudo cat bundle/index.json
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: cre-oci
-          path: ${{ runner.temp }}/observer.tar
-          retention-days: 1
-          if-no-files-found: error
+          sudo apt-get install -y --no-install-recommends umoci qemu-utils qemu-system-x86
+          sudo umoci unpack --image "$RUNNER_TEMP/bundle:observer" "$RUNNER_TEMP/restored"
+          echo "68e104c6e5ac53ecf7f0883a34916d53bcfb5ee5955ae8d2082ebe6819c40131  $RUNNER_TEMP/restored/rootfs/observer" | sudo sha256sum -c -
+          sudo timeout 150 python3 -I -B tools/rdte/oci_overlay_reuse.py "$RUNNER_TEMP/restored/rootfs/observer"
