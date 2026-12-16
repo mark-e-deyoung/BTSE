@@ -90,6 +90,15 @@ class Owner:
             require(not self.stopping.is_set(),"SERVICE_STOPPING")
             names=self.inventory()
             if task not in names:
+                # Reserve one complete generated stage per enrollment, even
+                # when queued, cancelled, unresolved or historical. Recompute
+                # under the owner mutex after restart. Never credit cleanup.
+                limit=os.getenv("BTSE_FIXTURE_STAGE_BYTES")
+                if limit is not None:
+                    from rdte.r65.test_full_transfer import fixture_files
+                    size=sum(len(data) for _,data in fixture_files())
+                    require(re.fullmatch(r"[1-9][0-9]{0,14}",limit) is not None
+                            and (len(names)+1)*size<=int(limit),"STAGE_BUDGET")
                 if self.rolling:
                     require(len(names)<self.inventory_limit,"INVENTORY_BUDGET")
                     self.free_verified(names,MAX_TASKS-1)
@@ -254,7 +263,7 @@ class ServiceHandler(Handler):
             return self.reply(200 if result["idempotent"] else 201,result)
         except (Refused,HTTPRefused,RuntimeError,OSError,ValueError) as e:
             code=str(e)
-            if code not in {"INVENTORY_BUDGET","SERVICE_STOPPING","ENROLLMENT_RECONCILIATION_REQUIRED"}:
+            if code not in {"INVENTORY_BUDGET","STAGE_BUDGET","SERVICE_STOPPING","ENROLLMENT_RECONCILIATION_REQUIRED"}:
                 code="ADMISSION_RECONCILIATION_REQUIRED"
             return self.reply(409,{"error":code})
 
