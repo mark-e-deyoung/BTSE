@@ -7,7 +7,38 @@ import sys
 import threading
 import time
 
+from rdte.r76.service import arguments
+from rdte.r72.common import gate
+from rdte.r75.custody import (owner_lease, validate_lease, write_json,
+    load_json, canonical, syncdir, LOCK)
+
 def main():
+    args = arguments()
+    try:
+        gate(args.root,args.source)
+        if os.getenv("BTSE_R76_GENERATED_ONLY") != "1":
+            return 2
+        ledger = args.root/".r85-supervisor"
+        ledger.mkdir(mode=0o700,exist_ok=True)
+        syncdir(args.root)
+        with owner_lease(ledger) as fd:
+            dev,ino = validate_lease(ledger,fd)
+            def record(n):
+                return dict(schema="r85/v1",source=args.source,slot=n,lease=[dev,ino])
+            names={p.name for p in ledger.iterdir()}-{LOCK}
+            used=len(names)
+            if used>3 or names!={str(i) for i in range(1,used+1)}:
+                raise ValueError("budget shape")
+            for n in range(1,used+1):
+                if canonical(load_json(ledger/str(n)))!=canonical(record(n)):
+                    raise ValueError("budget drift")
+            return supervise(ledger,fd,used,record)
+    except (OSError,ValueError,RuntimeError) as error:
+        reason="supervisor_busy" if str(error)=="CONTROLLER_LEASE_BUSY" else "custody_refused"
+        print(json.dumps(dict(event=reason,task_retry_authorized=False)),flush=True)
+        return 2
+
+def supervise(ledger,fd,used,record):
     if os.getenv("BTSE_R76_GENERATED_ONLY") != "1":
         return 2
     stopping = threading.Event()
@@ -20,12 +51,19 @@ def main():
         print(json.dumps(dict(event=event, generation=generation,
                               elapsed_ms=int((time.monotonic()-start)*1000),
                               task_retry_authorized=False, **fields)), flush=True)
-    for generation in range(1,4):
+    if used==3:
+        generation=3
+        emit("budget_exhausted")
+        return 3
+    for generation in range(used+1,4):
         if stopping.is_set():
             emit("stopped")
             return 0
+        validate_lease(ledger,fd)
+        slot=ledger/str(generation)
+        write_json(slot,record(generation))
         child = subprocess.Popen([sys.executable,"-m","rdte.r76.service",*sys.argv[1:]],
-                                 stdout=subprocess.DEVNULL)
+                                 stdout=subprocess.DEVNULL,pass_fds=(fd,))
         try:
             emit("spawn", pid=child.pid)
             while child.poll() is None:
@@ -46,6 +84,12 @@ def main():
                 child.kill()
                 child.wait()
         if stopping.is_set() or code == 0:
+            if code==0:
+                validate_lease(ledger,fd)
+                if canonical(load_json(slot))!=canonical(record(generation)):
+                    raise ValueError("budget drift")
+                slot.unlink()
+                syncdir(ledger)
             emit("stopped" if code==0 else "stop_failed")
             return 0 if code==0 else 2
         if code != -signal.SIGKILL:
