@@ -50,12 +50,17 @@ class Mixed(Rolling):
         names=["job-%04d"%i for i in range(1,25)]
         self.start()
         for i,name in enumerate(names):
-            if i>=6 and i!=8:
-                self.wait(lambda:self.completed(names[i-6]))
-            self.assertEqual(self.admit(name)[0],201)
+            if i and i%6==0:
+                for prior in names[i-6:i]:
+                    if prior!=names[2]:
+                        self.wait(lambda:self.completed(prior))
+                self.wait(lambda:self.call("GET","/healthz")[1]["active"]==0)
+            code,row=self.admit(name)
+            if code!=201:
+                self.fail((name,code,row,self.call("GET","/healthz")))
             if i==2:
                 self.assertEqual(self.call("PUT","/v1/tasks/"+name+"/cancel")[0],200)
-            if i in (9,17):
+            if i in (9,15):
                 self.stop()
                 self.start()
             if i%4==0:
