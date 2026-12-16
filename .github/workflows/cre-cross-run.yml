@@ -1,0 +1,36 @@
+name: CRE cross-run qualification
+on:
+  push:
+    branches: [qualification/observer-replay-20261216]
+    paths: ['.github/workflows/cre-cross-run.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: SemperSupra/truenas-app-foundry
+          ref: b72347202e1fe747173807e73f5788e26334e3bc
+          persist-credentials: false
+      - name: Restore pinned public OCI payload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download 49680300500 --repo mark-e-deyoung/BTSE --name cre-oci --dir "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          echo "cf284ecb3f63a256f78d0802f70d0db3d2bd0ef715f16e636aa979270b6e388d  observer.tar" | sha256sum -c -
+          tar -xf observer.tar
+          test "$(jq -r '.manifests[0].digest' bundle/index.json)" = sha256:2dbdbdeb2bd98533adfacd7efc82e2e0aa8a662d4a10ed04cfb7ca3cf1cccfc3
+      - name: Verify executable and test two isolated KVM overlays
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends umoci qemu-utils qemu-system-x86
+          sudo umoci unpack --image "$RUNNER_TEMP/bundle:observer" "$RUNNER_TEMP/restored"
+          echo "68e104c6e5ac53ecf7f0883a34916d53bcfb5ee5955ae8d2082ebe6819c40131  $RUNNER_TEMP/restored/rootfs/observer" | sudo sha256sum -c -
+          sudo timeout 150 python3 -I -B tools/rdte/oci_overlay_reuse.py "$RUNNER_TEMP/restored/rootfs/observer"
