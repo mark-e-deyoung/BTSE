@@ -1,6 +1,7 @@
 ARG BASE
 FROM ${BASE}
-RUN apt-get update -qq && apt-get install -y --no-install-recommends python3 python3-libtorrent && rm -rf /var/lib/apt/lists/*
+COPY runtime/ /
+RUN /usr/bin/python3 -B -c "import libtorrent,sqlite3,ssl,ctypes,hashlib"
 ARG REVISION
 LABEL org.opencontainers.image.revision=$REVISION org.opencontainers.image.description="Generated loopback qualification only. No native admission."
 WORKDIR /opt/btse

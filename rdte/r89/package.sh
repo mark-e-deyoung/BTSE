@@ -13,11 +13,24 @@ mkdir -p build/app/foundry/tools
 cp bin/btse-r66-control build/app/
 cp --parents rdte/{r65/test_full_transfer,r67/functional_trace,r68/status,r70/service,r72/common,r72/batch,r72/worker,r75/service,r75/custody,r76/service,r81/restart,r84/supervisor}.py build/app/
 cp foundry-source/tools/foundry_operation_{events,trace,journal}.py build/app/foundry/tools/
+# Package distribution-owned runtime files only. No package fetch in the build.
+mkdir -p build/runtime
+dpkg-query -W python3.12-minimal libpython3.12-minimal libpython3.12-stdlib python3-libtorrent libtorrent-rasterbar2.0t64 > evidence/runtime.txt
+dpkg-query -L libpython3.12-minimal libpython3.12-stdlib python3-libtorrent |
+  grep -E '^/usr/lib/(python3.12/|python3/dist-packages/libtorrent)' |
+  while read -r p; do
+    if [[ -f "$p" && ! -L "$p" ]]; then cp --parents "$p" build/runtime; fi
+  done
+cp --parents /usr/bin/python3.12 build/runtime
+ln -s python3.12 build/runtime/usr/bin/python3
+ldd /usr/bin/python3.12 /usr/lib/python3.12/lib-dynload/*.so /usr/lib/python3/dist-packages/libtorrent*.so |
+  awk '$2=="=>" && index($3,"/")==1 {print $3}' | sort -u |
+  while read -r lib; do cp -L --parents "$(realpath -s "$lib" | sed 's|^/lib/|/usr/lib/|')" build/runtime; done
 docker pull ubuntu:24.04
 base=$(docker image inspect --format '{{index .RepoDigests 0}}' ubuntu:24.04)
 echo "$base" >evidence/base.txt
 source_sha=$(cat evidence/source.txt)
-docker build --build-arg BASE="$base" --build-arg REVISION="$source_sha" -t "$image" -f rdte/r89/Containerfile build
+docker build --network none --build-arg BASE="$base" --build-arg REVISION="$source_sha" -t "$image" -f rdte/r89/Containerfile build
 id=$(docker image inspect --format '{{.Id}}' "$image")
 echo "$id" >evidence/image.txt
 docker save -o "$RUNNER_TEMP/r89.tar" "$image"
