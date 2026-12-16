@@ -47,10 +47,33 @@ class Owner:
         self.max_observed=0
         self.pool=ThreadPoolExecutor(max_workers=MAX_PARALLEL)
         self.thread=None
+        self.rolling=os.getenv("BTSE_R88_ROLLING")=="1"
+        self.retained=set()
+        if self.rolling:
+            names=self.inventory()
+            self.free_verified(names,MAX_TASKS)
+            require(len(names)-len(self.retained)<=MAX_TASKS,"INVENTORY_BUDGET")
+
+    def free_verified(self,names,target):
+        # Derived scheduling index only. R26 and anchored history stay in place.
+        for task in names:
+            if len(names)-len(self.retained)<=target:
+                break
+            if task in self.active or task in self.retained or task in self.refusals:
+                continue
+            validate_enrollment(self.root,task,self.source)
+            if go(self.root,task,self.control,"status")["state"]!="VERIFIED":
+                continue
+            row=status(self.root,task,self.foundry,self.control,self.source)
+            require(row["state"]=="VERIFIED" and row["history"]=="HISTORICAL_ONLY"
+                    and row["attempt"]==1 and row["verified_bytes"]>0,
+                    "ENROLLMENT_RECONCILIATION_REQUIRED")
+            self.retained.add(task)
 
     def inventory(self):
         names=sorted(p.name for p in self.root.iterdir() if DYNAMIC_ID.fullmatch(p.name))
-        require(len(names)<=MAX_TASKS,"INVENTORY_BUDGET")
+        require(len(names)<=(24 if self.rolling else MAX_TASKS),"INVENTORY_BUDGET")
+        require(self.retained.issubset(names),"ENROLLMENT_RECONCILIATION_REQUIRED")
         return names
 
     def admission(self,task):
@@ -58,7 +81,11 @@ class Owner:
         with self.mu:
             require(not self.stopping.is_set(),"SERVICE_STOPPING")
             names=self.inventory()
-            require(task in names or len(names)<MAX_TASKS,"INVENTORY_BUDGET")
+            if task not in names:
+                if self.rolling:
+                    require(len(names)<24,"INVENTORY_BUDGET")
+                    self.free_verified(names,MAX_TASKS-1)
+                require(len(names)-len(self.retained)<MAX_TASKS,"INVENTORY_BUDGET")
             # Global OFD lease is already held by this exact controller and
             # inherited by its children; admissions do not wait for a wave.
             return admit(self.root,task,self.control,self.source,lease_fd=self.fd)
@@ -113,7 +140,8 @@ class Owner:
                     "observer_liveness":"LOCAL_SERVICE_ONLY","worker_liveness":"UNKNOWN",
                     "enrolled":len(self.inventory()),"active":len(self.active),
                     "max_parallel":MAX_PARALLEL,"max_observed":self.max_observed,
-                    "max_tasks":MAX_TASKS,"reconciliation_required":sorted(self.refusals),
+                    "max_tasks":MAX_TASKS,"retained":len(self.retained),
+                    "inventory_limit":24 if self.rolling else MAX_TASKS,"reconciliation_required":sorted(self.refusals),
                     "native_admission":False,"retry_authorized":False,"production_ready":False}
 
     def tick(self):
@@ -127,7 +155,7 @@ class Owner:
             if self.stopping.is_set():return
             for name in self.inventory():
                 if len(self.active)>=MAX_PARALLEL:break
-                if name in self.active or name in self.refusals:continue
+                if name in self.retained or name in self.active or name in self.refusals:continue
                 try:
                     validate_enrollment(self.root,name,self.source)
                     state=go(self.root,name,self.control,"status")["state"]
@@ -208,7 +236,7 @@ class ServiceHandler(Handler):
             except (Refused,HTTPRefused,RuntimeError,OSError,ValueError) as e:
                 code=str(e)
                 if code not in {"TASK_NOT_CANCELLABLE","DISPATCH_TRANSITION_BUSY",
-                                "EXPLICIT_RECOVERY_REQUIRED","SERVICE_STOPPING"}:
+                                "EXPLICIT_RECOVERY_REQUIRED","SERVICE_STOPPING","GO_CONTROL_REFUSED"}:
                     code="CANCEL_RECONCILIATION_REQUIRED"
                 return self.reply(409,{"error":code})
         m=re.fullmatch(r"/v1/tasks/(job-[0-9]{4})",self.path)
