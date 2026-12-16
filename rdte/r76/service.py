@@ -48,6 +48,11 @@ class Owner:
         self.pool=ThreadPoolExecutor(max_workers=MAX_PARALLEL)
         self.thread=None
         self.rolling=os.getenv("BTSE_R88_ROLLING")=="1"
+        self.inventory_limit=MAX_TASKS
+        if self.rolling:
+            profile=os.getenv("BTSE_ROLLING_LIMIT","24")
+            require(profile in ("24","40"),"ROLLING_LIMIT_REFUSED")
+            self.inventory_limit=int(profile)
         self.retained=set()
         if self.rolling:
             names=self.inventory()
@@ -72,7 +77,7 @@ class Owner:
 
     def inventory(self):
         names=sorted(p.name for p in self.root.iterdir() if DYNAMIC_ID.fullmatch(p.name))
-        require(len(names)<=(24 if self.rolling else MAX_TASKS),"INVENTORY_BUDGET")
+        require(len(names)<=self.inventory_limit,"INVENTORY_BUDGET")
         require(self.retained.issubset(names),"ENROLLMENT_RECONCILIATION_REQUIRED")
         return names
 
@@ -83,7 +88,7 @@ class Owner:
             names=self.inventory()
             if task not in names:
                 if self.rolling:
-                    require(len(names)<24,"INVENTORY_BUDGET")
+                    require(len(names)<self.inventory_limit,"INVENTORY_BUDGET")
                     self.free_verified(names,MAX_TASKS-1)
                 require(len(names)-len(self.retained)<MAX_TASKS,"INVENTORY_BUDGET")
             # Global OFD lease is already held by this exact controller and
@@ -141,7 +146,7 @@ class Owner:
                     "enrolled":len(self.inventory()),"active":len(self.active),
                     "max_parallel":MAX_PARALLEL,"max_observed":self.max_observed,
                     "max_tasks":MAX_TASKS,"retained":len(self.retained),
-                    "inventory_limit":24 if self.rolling else MAX_TASKS,"reconciliation_required":sorted(self.refusals),
+                    "inventory_limit":self.inventory_limit,"reconciliation_required":sorted(self.refusals),
                     "native_admission":False,"retry_authorized":False,"production_ready":False}
 
     def tick(self):
