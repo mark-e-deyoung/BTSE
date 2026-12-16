@@ -1,5 +1,6 @@
 """Actual child-owned generated-only R65 execution and canonical Foundry stream."""
 import argparse
+import os
 from pathlib import Path
 import sys
 import time
@@ -38,9 +39,18 @@ def main():
         from rdte.r65.test_full_transfer import fixture_files, manifest, run_loopback
         files = fixture_files()
         spec, _, _ = manifest(files)
+        hold = os.getenv("BTSE_FIXTURE_CANCEL_WINDOW") == "1" and a.task == "job-0001"
         def progress(have, total):
+            nonlocal hold
             emitter.event("progress", "runtime_realization",
                           evidence_sha256=digest({"have":have,"total":total,"info_sha1":spec["info_sha1"]}))
+            # Keep the generated test worker alive after its first real progress event.
+            if hold:
+                hold = False
+                deadline = time.monotonic() + 4
+                while time.monotonic() < deadline:
+                    time.sleep(0.05)
+                    emitter.heartbeat("runtime_realization")
         report = run_loopback(a.root, files, on_progress=progress,
             on_poll=lambda: emitter.heartbeat("runtime_realization"),
             fixture_upload_limit=256*1024,

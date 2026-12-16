@@ -1,5 +1,7 @@
 """R79 actual hosted dynamic cancellation, including queued and running work."""
 import base64
+import os
+from unittest.mock import patch
 import hashlib
 import json
 from pathlib import Path
@@ -20,6 +22,7 @@ class Routine(Fixtures):
             return any(json.loads(base64.b64decode(json.loads(line)["event_b64"]))["event"]=="progress"
                        for line in lines)
         except (OSError,ValueError,KeyError):return False
+    @patch.dict(os.environ, BTSE_FIXTURE_CANCEL_WINDOW="1")
     def test_running_and_queued_cancellation_then_next_work_and_restart(self):
         names=["job-0001","job-0002","job-0003","job-0004"]
         self.start()
