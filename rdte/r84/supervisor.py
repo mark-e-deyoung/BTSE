@@ -38,6 +38,12 @@ def main():
         print(json.dumps(dict(event=reason,task_retry_authorized=False)),flush=True)
         return 2
 
+def slot_identity(slot, expected):
+    s=slot.lstat()
+    if canonical(load_json(slot))!=canonical(expected):
+        raise ValueError("budget drift")
+    return (s.st_dev,s.st_ino,s.st_ctime_ns)
+
 def supervise(ledger,fd,used,record):
     if os.getenv("BTSE_R76_GENERATED_ONLY") != "1":
         return 2
@@ -62,6 +68,10 @@ def supervise(ledger,fd,used,record):
         validate_lease(ledger,fd)
         slot=ledger/str(generation)
         write_json(slot,record(generation))
+        saved=slot_identity(slot,record(generation))
+        if stopping.is_set():
+            emit("reservation_retained")
+            return 2
         child = subprocess.Popen([sys.executable,"-m","rdte.r76.service",*sys.argv[1:]],
                                  stdout=subprocess.DEVNULL,pass_fds=(fd,))
         try:
@@ -86,7 +96,7 @@ def supervise(ledger,fd,used,record):
         if stopping.is_set() or code == 0:
             if code==0:
                 validate_lease(ledger,fd)
-                if canonical(load_json(slot))!=canonical(record(generation)):
+                if slot_identity(slot,record(generation))!=saved:
                     raise ValueError("budget drift")
                 slot.unlink()
                 syncdir(ledger)
