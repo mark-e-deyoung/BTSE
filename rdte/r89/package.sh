@@ -33,9 +33,12 @@ find build -exec touch -h -d @1700000000 {} +
 echo "$base" >evidence/base.txt
 source_sha=$(cat evidence/source.txt)
 docker build --network none --provenance=false --build-arg SOURCE_DATE_EPOCH=1700000000 --build-arg BASE="$base" --build-arg REVISION="$source_sha" -t "$image" -f rdte/r89/Containerfile build
-id=$(docker image inspect --format '{{.Id}}' "$image")
-echo "$id" >evidence/image.txt
-docker save -o "$RUNNER_TEMP/r89.tar" "$image"
+docker image inspect --format '{{.Id}}' "$image" >evidence/raw-image.txt
+docker save -o "$RUNNER_TEMP/raw.tar" "$image"
+base_layer=$(docker image inspect --format '{{index .RootFS.Layers 0}}' "$base")
+python3 -I rdte/r90/normalize.py "$RUNNER_TEMP/raw.tar" "$RUNNER_TEMP/r89.tar" "$base_layer" "$source_sha" >evidence/image.txt
+id=$(cat evidence/image.txt)
+rm "$RUNNER_TEMP/raw.tar"
 sha256sum "$RUNNER_TEMP/r89.tar" | cut -d' ' -f1 >evidence/archive.txt
 docker image rm "$image"
 docker load -i "$RUNNER_TEMP/r89.tar"
