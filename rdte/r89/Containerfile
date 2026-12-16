@@ -1,0 +1,11 @@
+ARG BASE
+FROM ${BASE}
+COPY runtime/ /
+RUN /usr/bin/python3 -B -c "import libtorrent,sqlite3,ssl,ctypes,hashlib"
+ARG REVISION
+LABEL org.opencontainers.image.revision=$REVISION org.opencontainers.image.description="Generated loopback qualification only. No native admission."
+WORKDIR /opt/btse
+COPY app/ ./
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/btse BTSE_R72_GENERATED_ONLY=1 BTSE_R66_GENERATED_ONLY=1 BTSE_R68_STATUS_VIEW=1 BTSE_R76_GENERATED_ONLY=1 BTSE_R88_ROLLING=1 BTSE_ROLLING_LIMIT=40
+USER 10001:10001
+ENTRYPOINT ["/usr/bin/python3","-m","rdte.r84.supervisor","--root","/state","--control","/opt/btse/btse-r66-control","--foundry","/opt/btse/foundry","--verbosity","error"]
