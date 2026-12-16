@@ -23,7 +23,7 @@ class Harness(Fixtures):
             self.sup.wait(timeout=85)
 
     def events(self):
-        return [json.loads(x) for x in self.log.read_text().splitlines() if x.endswith("\n")]
+        return [json.loads(x) for x in self.log.read_text().splitlines(keepends=True) if x.endswith("\n")]
 
     def ready(self,generation):
         def probe():
