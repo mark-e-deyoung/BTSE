@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [Capacity, Evidence, Saturation, Dynamic, Cancellation]
+        lane: [Capacity, Evidence, Saturation, Dynamic, Cancellation, CancellationB, CancellationC]
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -70,7 +70,7 @@ jobs:
               Publication|Removal|Drift) /usr/bin/python3 -m unittest -v "rdte.r83.test_crash.$R75_LANE" ;;
               Socket) /usr/bin/python3 -m unittest -v rdte.r81.test_restart.Guards ;;
               Dynamic) /usr/bin/python3 -m unittest -v rdte.r80.test_dynamic.Dynamic ;;
-              Cancellation) /usr/bin/python3 -m unittest -v rdte.r79.test_cancel.Routine rdte.r79.test_cancel.Guards ;;
+              Cancellation|CancellationB|CancellationC) /usr/bin/python3 -m unittest -v rdte.r79.test_cancel.Routine rdte.r79.test_cancel.Guards ;;
               *) /usr/bin/python3 -m unittest -v "rdte.r80.test_recovery.$R75_LANE" ;;
             esac
           ' 2>&1 | tee evidence/tests.txt

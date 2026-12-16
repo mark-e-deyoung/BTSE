@@ -144,7 +144,10 @@ def run_task(root, task, foundry, control, source, heartbeat=1, log_level="error
         return ev.Emitter(contexts[idx],pol,sink)
     ctl, observer, validator = [emitter(i) for i in (0,1,3)]
     def go(command, *, attempt=0, success=True):
-        return run_go(control,state,manifest_path,stage,command,
+        # The store uses nonblocking flock. Serialize local bridge calls with
+        # service reads and cancellation. The owner supplies a reentrant lock.
+        with (finalize_lock if finalize_lock is not None else nullcontext()):
+            return run_go(control,state,manifest_path,stage,command,
                       attempt=attempt,success=success,request=task)
     proc = None
     claimed = False
@@ -235,7 +238,8 @@ def run_task(root, task, foundry, control, source, heartbeat=1, log_level="error
             proc.stdout.close()
         journal.close()
     anchor.write_text(json.dumps(cursor,sort_keys=True)+"\n")
-    view=snapshot(control,state,manifest_path,stage,ledger,anchor,foundry,
+    with (finalize_lock if finalize_lock is not None else nullcontext()):
+        view=snapshot(control,state,manifest_path,stage,ledger,anchor,foundry,
                   task,ATTEMPT,task,1,source_sha=source)
     require(view["task_state"]==expected and view["history_view"]=="HISTORICAL_ONLY",
             "HISTORICAL_PARITY")

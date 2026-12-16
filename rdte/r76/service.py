@@ -236,7 +236,7 @@ class ServiceHandler(Handler):
             except (Refused,HTTPRefused,RuntimeError,OSError,ValueError) as e:
                 code=str(e)
                 if code not in {"TASK_NOT_CANCELLABLE","DISPATCH_TRANSITION_BUSY",
-                                "EXPLICIT_RECOVERY_REQUIRED","SERVICE_STOPPING"}:
+                                "EXPLICIT_RECOVERY_REQUIRED","SERVICE_STOPPING","GO_CONTROL_REFUSED"}:
                     code="CANCEL_RECONCILIATION_REQUIRED"
                 return self.reply(409,{"error":code})
         m=re.fullmatch(r"/v1/tasks/(job-[0-9]{4})",self.path)
