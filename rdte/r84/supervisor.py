@@ -22,21 +22,25 @@ def main():
         ledger.mkdir(mode=0o700,exist_ok=True)
         syncdir(args.root)
         with owner_lease(ledger) as fd:
-            dev,ino = validate_lease(ledger,fd)
-            def record(n):
-                return dict(schema="r85/v1",source=args.source,slot=n,lease=[dev,ino])
-            names={p.name for p in ledger.iterdir()}-{LOCK}
-            used=len(names)
-            if used>3 or names!={str(i) for i in range(1,used+1)}:
-                raise ValueError("budget shape")
-            for n in range(1,used+1):
-                if canonical(load_json(ledger/str(n)))!=canonical(record(n)):
-                    raise ValueError("budget drift")
+            used,record=read_budget(ledger,fd,args.source)
             return supervise(ledger,fd,used,record)
     except (OSError,ValueError,RuntimeError) as error:
         reason="supervisor_busy" if str(error)=="CONTROLLER_LEASE_BUSY" else "custody_refused"
         print(json.dumps(dict(event=reason,task_retry_authorized=False)),flush=True)
         return 2
+
+def read_budget(ledger,fd,source):
+    dev,ino = validate_lease(ledger,fd)
+    def record(n):
+        return dict(schema="r85/v1",source=source,slot=n,lease=[dev,ino])
+    names={p.name for p in ledger.iterdir()}-{LOCK}
+    used=len(names)
+    if used>3 or names!={str(i) for i in range(1,used+1)}:
+        raise ValueError("budget shape")
+    for n in range(1,used+1):
+        if canonical(load_json(ledger/str(n)))!=canonical(record(n)):
+            raise ValueError("budget drift")
+    return used,record
 
 def slot_identity(slot, expected):
     s=slot.lstat()
