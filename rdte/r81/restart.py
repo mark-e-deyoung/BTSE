@@ -25,6 +25,19 @@ def publish(root, fd, source, inode):
     require(tuple(d["socket"][:2]) == inode, "BOUND_INODE_DRIFT")
     d.update(pid=os.getpid(), ticks=proc_occurrence(os.getpid())["start_ticks"])
     write_json(root/PROOF, d)
+    return proof_identity(root, d)
+
+def proof_identity(root, expected):
+    from rdte.r75.custody import canonical
+    proof = root/PROOF
+    s = proof.lstat()
+    require(canonical(load_json(proof)) == canonical(expected), "PROOF_DRIFT")
+    return (s.st_dev, s.st_ino, s.st_ctime_ns, expected)
+
+def check_close(root, fd, source, saved):
+    expected = identity(root, fd, source)
+    expected.update(pid=os.getpid(), ticks=proc_occurrence(os.getpid())["start_ticks"])
+    require(proof_identity(root, expected) == saved, "PROOF_REPLACED")
 
 def reclaim(root, fd, source):
     validate_lease(root, fd)

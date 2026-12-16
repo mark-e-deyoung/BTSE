@@ -233,16 +233,25 @@ class Service(UnixServer):
         super().__init__(owner.root/"btse-r76.sock",{},owner.control,owner.foundry,token,diagnostics)
 
         try:
-            publish(owner.root,owner.fd,owner.source,self.socket_inode)
+            self.saved_proof = publish(owner.root,owner.fd,owner.source,self.socket_inode)
         except BaseException:
             self.server_close()
             raise
 
     def close_owned(self):
-        from rdte.r81.restart import PROOF
+        from rdte.r81.restart import PROOF, check_close, proof_identity, syncdir
+        root = self.sockpath.parent
+        try:
+            check_close(root, self.owner.fd, self.owner.source, self.saved_proof)
+        except BaseException:
+            self.server_close()
+            raise
         super().close_owned()
-        if not os.path.lexists(self.sockpath):
-            (self.sockpath.parent/PROOF).unlink()
+        require(not os.path.lexists(self.sockpath), "SOCKET_STILL_PRESENT")
+        require(proof_identity(root, self.saved_proof[-1]) == self.saved_proof,
+                "PROOF_CHANGED_DURING_CLOSE")
+        (root/PROOF).unlink()
+        syncdir(root)
 
     def finish_request(self,request,client_address):
         ServiceHandler(request,client_address,self)
