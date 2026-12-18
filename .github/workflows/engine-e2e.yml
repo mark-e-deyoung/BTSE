@@ -1,0 +1,83 @@
+name: Engine E2E (RDTE, synthetic, loopback-only)
+
+# End-to-end proof of the real libtorrent engine adapter behind the
+# BTSE local access layer. Everything runs inside a fresh user+network
+# namespace whose only interface is loopback (e2e/run_isolated.sh);
+# the driver re-verifies isolation itself and REFUSES to create any
+# libtorrent session if the check fails. There is NO fallback to the
+# host network. Generated fixture only (deterministic 16 MiB); no
+# trackers, no public DHT bootstrap, no secrets used or needed.
+#
+# Trigger: workflow_dispatch 404s until a workflow exists on the
+# default branch, and public main stays untouched for this RDTE run;
+# a push scoped to this branch + these paths is the trigger instead.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [rdte/engine-e2e]
+    paths:
+      - "e2e/**"
+      - "s0/**"
+      - "s1/**"
+      - "s1access/**"
+      - ".github/workflows/engine-e2e.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  engine-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RUNPATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install libtorrent (distro package)
+        run: |
+          set -e
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-libtorrent iproute2 tcpdump
+          /usr/bin/python3 -c "import libtorrent as lt; print('libtorrent version:', lt.version)"
+          uname -a; head -3 /etc/os-release
+
+      - name: Unit suites (stubbed libtorrent; no network)
+        run: |
+          set -eo pipefail
+          cd s0 && /usr/bin/python3 -m unittest discover -s tests -t . 2>&1 | tail -3
+          cd ../s1 && /usr/bin/python3 -m unittest discover -s tests -t . 2>&1 | tail -3
+          cd ../s1access && /usr/bin/python3 -m unittest discover -s tests -t . 2>&1 | tail -3
+
+      - name: Stage tree under /tmp (userns cannot read the workspace mount)
+        run: |
+          mkdir -p out
+          sudo rm -rf /tmp/btse-e2e
+          sudo mkdir -p /tmp/btse-e2e
+          sudo cp -r s0 s1 s1access e2e /tmp/btse-e2e/
+          sudo chmod -R a+rX /tmp/btse-e2e
+          ls /tmp/btse-e2e
+
+      - name: Engine end-to-end inside the isolated namespace
+        timeout-minutes: 15
+        run: |
+          cd /tmp/btse-e2e/e2e && sudo env PATH="$RUNPATH" bash run_isolated.sh \
+            --out /tmp/engine-e2e-result.json --workdir /tmp/btse-e2e-work \
+            2>&1 | tee "$GITHUB_WORKSPACE/out/engine-e2e.log"
+          sudo cp /tmp/engine-e2e-result.json "$GITHUB_WORKSPACE/out/engine-e2e-result.json" \
+            || echo "RESULT JSON MISSING: engine-e2e"
+
+      - name: Verdict
+        if: always()
+        run: |
+          /usr/bin/python3 e2e/verdict.py out/engine-e2e-result.json 2>&1 | tee out/verdict.txt
+
+      - name: Upload results artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: engine-e2e-results
+          path: out/
+          retention-days: 14
+          if-no-files-found: warn

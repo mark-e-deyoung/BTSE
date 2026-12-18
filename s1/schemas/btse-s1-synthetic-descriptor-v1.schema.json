@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:btse:schema:btse-s1-synthetic-descriptor-v1",
+  "title": "BTSE S1 synthetic fixture descriptor",
+  "description": "Generated fixtures only. The admissible infohash is the domain-separated SHA-1 of this descriptor's canonical JSON (btse_s1.fixtures.descriptor_infohash), so no real infohash, tracker, peer, or payload can be expressed. Display names are untrusted strings, never paths. Semantic bounds (totals) are enforced by validate_descriptor.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "fixture_id",
+    "observation",
+    "piece_length",
+    "files"
+  ],
+  "properties": {
+    "schema": {
+      "const": "btse-s1-synthetic-descriptor/v1"
+    },
+    "fixture_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+    },
+    "observation": {
+      "enum": [
+        "empty_sample",
+        "peers_seen",
+        "metadata_verified",
+        "timeout_unknown"
+      ]
+    },
+    "piece_length": {
+      "type": "integer",
+      "minimum": 16,
+      "maximum": 262144
+    },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "display_name",
+          "size_bytes"
+        ],
+        "properties": {
+          "display_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[^\\x00-\\x1F\\x7F]+$"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4194304
+          }
+        }
+      }
+    }
+  }
+}
