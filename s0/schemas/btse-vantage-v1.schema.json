@@ -1,0 +1,214 @@
+{
+  "$defs": {
+    "id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+      "type": "string"
+    },
+    "short_string": {
+      "maxLength": 128,
+      "minLength": 1,
+      "type": "string"
+    },
+    "timestamp": {
+      "description": "UTC, Z-suffixed.",
+      "format": "date-time",
+      "pattern": "Z$",
+      "type": "string"
+    }
+  },
+  "$id": "urn:btse:schema:btse-vantage-v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "An admitted capability, installed by the owner (config file 0600, outside git) and never supplied by a request. Requests may only name a vantage_id; they can never introduce routes, interfaces, proxies, trackers, or credentials. BTSE holds no provider credentials. Expiry is normal. Epoch increments on any route/identity change so old observations stay attributable. Semantic rules beyond this schema (validity ordering, attestation age at use) are enforced by btse.contracts.validate_vantage and the kernel preflight.",
+  "properties": {
+    "attestation": {
+      "additionalProperties": false,
+      "description": "How readiness was observed before use and how stale that check may be. The app's preflight is a check that can fail; enforcement lives in the placement. Producing real attestations is S3.",
+      "properties": {
+        "checked_at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "max_age_seconds": {
+          "maximum": 86400,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "method": {
+          "$ref": "#/$defs/short_string"
+        },
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "method",
+        "checked_at",
+        "max_age_seconds",
+        "ok"
+      ],
+      "type": "object"
+    },
+    "authorization_ref": {
+      "description": "Pointer to the durable owner authorization record. Connectivity alone grants nothing.",
+      "maxLength": 512,
+      "minLength": 1,
+      "type": "string"
+    },
+    "authorized_by": {
+      "$ref": "#/$defs/short_string"
+    },
+    "budgets": {
+      "additionalProperties": false,
+      "description": "Policy in owner config, not constants baked into code or tests.",
+      "properties": {
+        "max_bytes_per_second": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "max_concurrent_tasks": {
+          "maximum": 64,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "max_files": {
+          "maximum": 100000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "max_peers_contacted": {
+          "maximum": 10000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max_probe_seconds": {
+          "maximum": 3600,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "max_torrent_bytes": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "max_probe_seconds",
+        "max_peers_contacted",
+        "max_concurrent_tasks",
+        "max_torrent_bytes",
+        "max_files"
+      ],
+      "type": "object"
+    },
+    "epoch": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "gateway_identity": {
+      "$ref": "#/$defs/short_string",
+      "description": "Who owns egress, e.g. a named gateway appliance. Not a credential."
+    },
+    "network_families": {
+      "items": {
+        "enum": [
+          "ipv4",
+          "ipv6"
+        ]
+      },
+      "maxItems": 2,
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "placement": {
+      "additionalProperties": false,
+      "description": "How isolation is actually enforced (outside the app), not a geography label.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "network_namespace",
+            "interface",
+            "container_network"
+          ]
+        },
+        "name": {
+          "$ref": "#/$defs/short_string"
+        }
+      },
+      "required": [
+        "kind",
+        "name"
+      ],
+      "type": "object"
+    },
+    "policy_domain": {
+      "$ref": "#/$defs/short_string"
+    },
+    "protocols": {
+      "additionalProperties": false,
+      "description": "Each explicitly on or off. This slice is DHT-only: trackers, LSD, UPnP and NAT-PMP are frozen false, not defaulted false.",
+      "properties": {
+        "dht_udp": {
+          "type": "boolean"
+        },
+        "lsd": {
+          "const": false
+        },
+        "nat_pmp": {
+          "const": false
+        },
+        "peer_tcp": {
+          "type": "boolean"
+        },
+        "peer_utp": {
+          "type": "boolean"
+        },
+        "trackers": {
+          "const": false
+        },
+        "upnp": {
+          "const": false
+        }
+      },
+      "required": [
+        "dht_udp",
+        "peer_tcp",
+        "peer_utp",
+        "trackers",
+        "lsd",
+        "upnp",
+        "nat_pmp"
+      ],
+      "type": "object"
+    },
+    "schema": {
+      "const": "btse-vantage/v1"
+    },
+    "valid_from": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "valid_until": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "vantage_id": {
+      "$ref": "#/$defs/id"
+    }
+  },
+  "required": [
+    "schema",
+    "vantage_id",
+    "epoch",
+    "gateway_identity",
+    "policy_domain",
+    "placement",
+    "network_families",
+    "protocols",
+    "valid_from",
+    "valid_until",
+    "budgets",
+    "attestation",
+    "authorized_by",
+    "authorization_ref"
+  ],
+  "title": "Owner-installed BTSE vantage",
+  "type": "object"
+}
