@@ -1,0 +1,165 @@
+name: S2 DHT venue run (RDTE, synthetic, loopback-only)
+
+# RDTE venue rerun of the BTSE S2 libtorrent spike's DHT half, which was
+# NOT_RUN in the local VM (UDP loopback sendto = EPERM there).
+# Manual dispatch ONLY. Everything runs inside a fresh user+network
+# namespace whose only interface is loopback (s2/run_isolated.sh); the
+# harness re-verifies isolation itself and REFUSES to create any
+# libtorrent session if the check fails. There is NO fallback to the
+# host network: if isolation cannot be established, the scenario is
+# NOT_RUN and the verdict block says so.
+# Generated fixture only (deterministic 16 MiB). No trackers, no public
+# DHT bootstrap (dht_bootstrap_nodes=""), DHT nodes are the local
+# namespace nodes only. No secrets are used or needed.
+
+on:
+  workflow_dispatch:
+  # workflow_dispatch 404s until a workflow exists on the default branch,
+  # and public main stays untouched for this RDTE run; a push scoped to
+  # this branch + these paths is the trigger instead. It fires only for
+  # pushes to rdte/s2-dht-gha that touch the harness or this workflow.
+  push:
+    branches: [rdte/s2-dht-gha]
+    paths:
+      - "s2/**"
+      - ".github/workflows/s2-dht.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  s2-dht:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CAND: "upload_mode,default_dont_download,disable_dht,disable_lsd,disable_pex"
+      RUNPATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install libtorrent (distro package, matching the local spike)
+        run: |
+          set -e
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-libtorrent iproute2
+          /usr/bin/python3 -c "import libtorrent as lt; print('libtorrent version:', lt.version)"
+          dpkg -l python3-libtorrent 'libtorrent-rasterbar*' | grep '^ii' || true
+          uname -a; cat /etc/os-release | head -3
+
+      - name: Stage harness tree under /tmp (userns cannot read the workspace mount)
+        run: |
+          # Run 50292752569 evidence: inside the user namespace, opening
+          # files under the actions workspace returns EACCES, so every
+          # scenario was NOT_RUN. Copy the tree to /tmp as root first;
+          # root-owned files stay readable inside the namespace.
+          mkdir -p out
+          sudo rm -rf /tmp/btse-s2
+          sudo cp -r s2 /tmp/btse-s2
+          sudo chmod -R a+rX /tmp/btse-s2
+          ls -la /tmp/btse-s2
+
+      - name: UDP loopback diagnostic inside the namespace
+        run: |
+          sudo env PATH="$RUNPATH" unshare -rn sh -c 'ip link set lo up; cd /tmp/btse-s2 && /usr/bin/python3 udp_diagnostic.py /tmp/udp-diagnostic-gha.json' \
+            | tee out/udp-diagnostic-gha.log || true
+          sudo cp /tmp/udp-diagnostic-gha.json out/ 2>/dev/null || echo "diagnostic JSON missing"
+          cat out/udp-diagnostic-gha.json 2>/dev/null || true
+
+      - name: BEP9 direct control (protected config, known-good locally)
+        timeout-minutes: 10
+        continue-on-error: true
+        run: |
+          # Run 3 fix: the harness writes its result JSON to --out from
+          # INSIDE the namespace, where the workspace mount is EACCES
+          # (run 50292991962 lost every JSON that way). Write to /tmp
+          # inside the namespace, copy back after it exits.
+          cd /tmp/btse-s2 && sudo env PATH="$RUNPATH" bash run_isolated.sh --scenario direct \
+            --name direct-candidate-gha --probe-flags "$CAND" --linger 15 \
+            --out /tmp/direct-candidate-gha.json --workdir /tmp/btse-s2/.work-c \
+            2>&1 | tee "$GITHUB_WORKSPACE/out/direct-candidate-gha.log"
+          sudo cp /tmp/direct-candidate-gha.json "$GITHUB_WORKSPACE/out/direct-candidate-gha.json" \
+            || echo "RESULT JSON MISSING: direct-candidate-gha"
+
+      # Stage C 2x2 matrix: dht_read_only {on,off} x get_peers window {12s,60s}.
+      # Run 3's artifact proved the dht_get_peers_reply alert DID fire 6x in
+      # the read-only session but the harness dropped the peers (libtorrent
+      # 2.0 bindings expose peers() as a method; iterating the bound method
+      # raised and only peers_error was recorded). The harness alert
+      # extraction is fixed in this run. The read-only OFF cells are
+      # DIAGNOSTIC ONLY (A/B): announce/store there is expected-by-design
+      # and is NOT a safety regression of the protected configuration.
+      - name: "DHT cell ro-on w12 (protected config, fixed harness)"
+        timeout-minutes: 15
+        continue-on-error: true
+        run: |
+          cd /tmp/btse-s2 && sudo env PATH="$RUNPATH" bash run_isolated.sh --scenario dht-candidate \
+            --name dht-cell-ro-on-w12 --probe-flags "$CAND" --linger 20 \
+            --probe-read-only on --get-peers-window 12 \
+            --out /tmp/dht-cell-ro-on-w12.json --workdir /tmp/btse-s2/.work-c1 \
+            2>&1 | tee "$GITHUB_WORKSPACE/out/dht-cell-ro-on-w12.log"
+          sudo cp /tmp/dht-cell-ro-on-w12.json "$GITHUB_WORKSPACE/out/dht-cell-ro-on-w12.json" \
+            || echo "RESULT JSON MISSING: dht-cell-ro-on-w12"
+
+      - name: "DHT cell ro-on w60 (protected config, 60s window)"
+        timeout-minutes: 15
+        continue-on-error: true
+        run: |
+          cd /tmp/btse-s2 && sudo env PATH="$RUNPATH" bash run_isolated.sh --scenario dht-candidate \
+            --name dht-cell-ro-on-w60 --probe-flags "$CAND" --linger 20 \
+            --probe-read-only on --get-peers-window 60 \
+            --out /tmp/dht-cell-ro-on-w60.json --workdir /tmp/btse-s2/.work-c2 \
+            2>&1 | tee "$GITHUB_WORKSPACE/out/dht-cell-ro-on-w60.log"
+          sudo cp /tmp/dht-cell-ro-on-w60.json "$GITHUB_WORKSPACE/out/dht-cell-ro-on-w60.json" \
+            || echo "RESULT JSON MISSING: dht-cell-ro-on-w60"
+
+      - name: "DHT cell ro-off w12 (DIAGNOSTIC ONLY, read-only off)"
+        timeout-minutes: 15
+        continue-on-error: true
+        run: |
+          cd /tmp/btse-s2 && sudo env PATH="$RUNPATH" bash run_isolated.sh --scenario dht-candidate \
+            --name dht-cell-ro-off-w12 --probe-flags "$CAND" --linger 20 \
+            --probe-read-only off --get-peers-window 12 \
+            --out /tmp/dht-cell-ro-off-w12.json --workdir /tmp/btse-s2/.work-c3 \
+            2>&1 | tee "$GITHUB_WORKSPACE/out/dht-cell-ro-off-w12.log"
+          sudo cp /tmp/dht-cell-ro-off-w12.json "$GITHUB_WORKSPACE/out/dht-cell-ro-off-w12.json" \
+            || echo "RESULT JSON MISSING: dht-cell-ro-off-w12"
+
+      - name: "DHT cell ro-off w60 (DIAGNOSTIC ONLY, read-only off, 60s window)"
+        timeout-minutes: 15
+        continue-on-error: true
+        run: |
+          cd /tmp/btse-s2 && sudo env PATH="$RUNPATH" bash run_isolated.sh --scenario dht-candidate \
+            --name dht-cell-ro-off-w60 --probe-flags "$CAND" --linger 20 \
+            --probe-read-only off --get-peers-window 60 \
+            --out /tmp/dht-cell-ro-off-w60.json --workdir /tmp/btse-s2/.work-c4 \
+            2>&1 | tee "$GITHUB_WORKSPACE/out/dht-cell-ro-off-w60.log"
+          sudo cp /tmp/dht-cell-ro-off-w60.json "$GITHUB_WORKSPACE/out/dht-cell-ro-off-w60.json" \
+            || echo "RESULT JSON MISSING: dht-cell-ro-off-w60"
+
+      - name: DHT control (unprotected probe; witness must catch announce)
+        timeout-minutes: 15
+        continue-on-error: true
+        run: |
+          cd /tmp/btse-s2 && sudo env PATH="$RUNPATH" bash run_isolated.sh --scenario dht-control \
+            --name dht-control-gha --probe-flags "disable_lsd,disable_pex" --linger 15 \
+            --out /tmp/dht-control-gha.json --workdir /tmp/btse-s2/.work-b \
+            2>&1 | tee "$GITHUB_WORKSPACE/out/dht-control-gha.log"
+          sudo cp /tmp/dht-control-gha.json "$GITHUB_WORKSPACE/out/dht-control-gha.json" \
+            || echo "RESULT JSON MISSING: dht-control-gha"
+
+      - name: Verdict
+        if: always()
+        run: |
+          /usr/bin/python3 s2/test_witness_parsers.py 2>&1 | tee out/witness-parser-unit-test.log || true
+          /usr/bin/python3 s2/summarise.py out/direct-candidate-gha.json out/dht-cell-ro-on-w12.json out/dht-cell-ro-on-w60.json out/dht-cell-ro-off-w12.json out/dht-cell-ro-off-w60.json out/dht-control-gha.json \
+            > out/summary.txt 2>&1 || true
+          /usr/bin/python3 s2/matrix_summary.py | tee out/verdict.txt
+
+      - name: Upload results artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: s2-dht-results
+          path: out/
+          retention-days: 14
+          if-no-files-found: warn
