@@ -260,6 +260,13 @@ def main():
     ap.add_argument("--linger", type=float, default=10.0)
     ap.add_argument("--probe-no-incoming", action="store_true",
                     help="probe session enable_incoming_tcp=False")
+    ap.add_argument("--probe-read-only", choices=["on", "off"], default="on",
+                    help="dht-candidate only: probe session dht_read_only "
+                         "(off cells are diagnostic A/B only, NOT the "
+                         "protected configuration)")
+    ap.add_argument("--get-peers-window", type=float, default=12.0,
+                    help="dht-candidate only: seconds to wait per "
+                         "dht_get_peers attempt for the reply alert")
     ap.add_argument("--out", required=True)
     ap.add_argument("--workdir", required=True)
     args = ap.parse_args()
@@ -365,10 +372,20 @@ def main():
                            "message": a.message()[:300]}
                     for attr in ("num_peers", "port", "ip"):
                         if hasattr(a, attr):
-                            try: rec[attr] = str(getattr(a, attr))
+                            try:
+                                v = getattr(a, attr)
+                                rec[attr] = str(v() if callable(v) else v)
                             except Exception: pass
                     if hasattr(a, "peers"):
-                        try: rec["peers"] = [str(x) for x in a.peers]
+                        # libtorrent 2.0 python bindings: peers is a METHOD
+                        # (peers()), not a property. Run 3's artifact proved
+                        # the alert fired 6x while iterating the bound method
+                        # raised "'method' object is not iterable" and the
+                        # peers were silently dropped (peers_error only).
+                        try:
+                            pv = a.peers
+                            pv = pv() if callable(pv) else pv
+                            rec["peers"] = [str(x) for x in pv]
                         except Exception as e: rec["peers_error"] = str(e)
                     if hasattr(a, "info_hash"):
                         try: rec["info_hash"] = str(a.info_hash)
@@ -543,9 +560,16 @@ def main():
             phase("bootstrap")
             sessions["seeder"] = make_session("seeder", dht=True, dht_announce_interval=10)
             sessions["witness"] = make_session("witness", dht=True, dht_announce_interval=10)
-            sessions["probe"] = make_session("probe", dht=True,
-                                             dht_read_only=candidate,
-                                             dht_announce_interval=10)
+            sessions["probe"] = make_session(
+                "probe", dht=True,
+                dht_read_only=(candidate and args.probe_read_only == "on"),
+                dht_announce_interval=10)
+            if candidate:
+                result["cell"] = {
+                    "dht_read_only": args.probe_read_only == "on",
+                    "get_peers_window_s": args.get_peers_window,
+                    "diagnostic_only": args.probe_read_only == "off",
+                }
             for a in sessions:
                 for b in sessions:
                     if a != b:
@@ -579,7 +603,8 @@ def main():
                         return any(a["what"] == "dht_get_peers_reply"
                                    and a["role"] == "probe" and a.get("peers")
                                    for a in interesting)
-                    if wait_until(have_reply, 12, f"get_peers_reply_attempt_{attempt}"):
+                    if wait_until(have_reply, args.get_peers_window,
+                                  f"get_peers_reply_attempt_{attempt}"):
                         break
                 for a in interesting:
                     if a["what"] == "dht_get_peers_reply" and a["role"] == "probe":
@@ -616,6 +641,8 @@ def main():
                 sleep_pump(4)
                 sessions["querier"].dht_get_peers(lt.sha1_hash(infohash_bytes))
                 sleep_pump(12)
+                result["probe_announce_peer_wire"] = udp_queries("probe", b"announce_peer")
+                result["probe_get_peers_wire"] = udp_queries("probe", b"get_peers")
             else:  # dht-control: unprotected probe torrent, DHT enabled
                 phase("probe_unprotected")
                 ph = add_probe_torrent()

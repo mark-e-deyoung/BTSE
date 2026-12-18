@@ -80,16 +80,61 @@ jobs:
           sudo cp /tmp/direct-candidate-gha.json "$GITHUB_WORKSPACE/out/direct-candidate-gha.json" \
             || echo "RESULT JSON MISSING: direct-candidate-gha"
 
-      - name: DHT candidate (protected probe, read-only DHT, local nodes only)
+      # Stage C 2x2 matrix: dht_read_only {on,off} x get_peers window {12s,60s}.
+      # Run 3's artifact proved the dht_get_peers_reply alert DID fire 6x in
+      # the read-only session but the harness dropped the peers (libtorrent
+      # 2.0 bindings expose peers() as a method; iterating the bound method
+      # raised and only peers_error was recorded). The harness alert
+      # extraction is fixed in this run. The read-only OFF cells are
+      # DIAGNOSTIC ONLY (A/B): announce/store there is expected-by-design
+      # and is NOT a safety regression of the protected configuration.
+      - name: "DHT cell ro-on w12 (protected config, fixed harness)"
         timeout-minutes: 15
         continue-on-error: true
         run: |
           cd /tmp/btse-s2 && sudo env PATH="$RUNPATH" bash run_isolated.sh --scenario dht-candidate \
-            --name dht-candidate-gha --probe-flags "$CAND" --linger 20 \
-            --out /tmp/dht-candidate-gha.json --workdir /tmp/btse-s2/.work-a \
-            2>&1 | tee "$GITHUB_WORKSPACE/out/dht-candidate-gha.log"
-          sudo cp /tmp/dht-candidate-gha.json "$GITHUB_WORKSPACE/out/dht-candidate-gha.json" \
-            || echo "RESULT JSON MISSING: dht-candidate-gha"
+            --name dht-cell-ro-on-w12 --probe-flags "$CAND" --linger 20 \
+            --probe-read-only on --get-peers-window 12 \
+            --out /tmp/dht-cell-ro-on-w12.json --workdir /tmp/btse-s2/.work-c1 \
+            2>&1 | tee "$GITHUB_WORKSPACE/out/dht-cell-ro-on-w12.log"
+          sudo cp /tmp/dht-cell-ro-on-w12.json "$GITHUB_WORKSPACE/out/dht-cell-ro-on-w12.json" \
+            || echo "RESULT JSON MISSING: dht-cell-ro-on-w12"
+
+      - name: "DHT cell ro-on w60 (protected config, 60s window)"
+        timeout-minutes: 15
+        continue-on-error: true
+        run: |
+          cd /tmp/btse-s2 && sudo env PATH="$RUNPATH" bash run_isolated.sh --scenario dht-candidate \
+            --name dht-cell-ro-on-w60 --probe-flags "$CAND" --linger 20 \
+            --probe-read-only on --get-peers-window 60 \
+            --out /tmp/dht-cell-ro-on-w60.json --workdir /tmp/btse-s2/.work-c2 \
+            2>&1 | tee "$GITHUB_WORKSPACE/out/dht-cell-ro-on-w60.log"
+          sudo cp /tmp/dht-cell-ro-on-w60.json "$GITHUB_WORKSPACE/out/dht-cell-ro-on-w60.json" \
+            || echo "RESULT JSON MISSING: dht-cell-ro-on-w60"
+
+      - name: "DHT cell ro-off w12 (DIAGNOSTIC ONLY, read-only off)"
+        timeout-minutes: 15
+        continue-on-error: true
+        run: |
+          cd /tmp/btse-s2 && sudo env PATH="$RUNPATH" bash run_isolated.sh --scenario dht-candidate \
+            --name dht-cell-ro-off-w12 --probe-flags "$CAND" --linger 20 \
+            --probe-read-only off --get-peers-window 12 \
+            --out /tmp/dht-cell-ro-off-w12.json --workdir /tmp/btse-s2/.work-c3 \
+            2>&1 | tee "$GITHUB_WORKSPACE/out/dht-cell-ro-off-w12.log"
+          sudo cp /tmp/dht-cell-ro-off-w12.json "$GITHUB_WORKSPACE/out/dht-cell-ro-off-w12.json" \
+            || echo "RESULT JSON MISSING: dht-cell-ro-off-w12"
+
+      - name: "DHT cell ro-off w60 (DIAGNOSTIC ONLY, read-only off, 60s window)"
+        timeout-minutes: 15
+        continue-on-error: true
+        run: |
+          cd /tmp/btse-s2 && sudo env PATH="$RUNPATH" bash run_isolated.sh --scenario dht-candidate \
+            --name dht-cell-ro-off-w60 --probe-flags "$CAND" --linger 20 \
+            --probe-read-only off --get-peers-window 60 \
+            --out /tmp/dht-cell-ro-off-w60.json --workdir /tmp/btse-s2/.work-c4 \
+            2>&1 | tee "$GITHUB_WORKSPACE/out/dht-cell-ro-off-w60.log"
+          sudo cp /tmp/dht-cell-ro-off-w60.json "$GITHUB_WORKSPACE/out/dht-cell-ro-off-w60.json" \
+            || echo "RESULT JSON MISSING: dht-cell-ro-off-w60"
 
       - name: DHT control (unprotected probe; witness must catch announce)
         timeout-minutes: 15
@@ -106,9 +151,9 @@ jobs:
         if: always()
         run: |
           /usr/bin/python3 s2/test_witness_parsers.py 2>&1 | tee out/witness-parser-unit-test.log || true
-          /usr/bin/python3 s2/summarise.py out/direct-candidate-gha.json out/dht-candidate-gha.json out/dht-control-gha.json \
+          /usr/bin/python3 s2/summarise.py out/direct-candidate-gha.json out/dht-cell-ro-on-w12.json out/dht-cell-ro-on-w60.json out/dht-cell-ro-off-w12.json out/dht-cell-ro-off-w60.json out/dht-control-gha.json \
             > out/summary.txt 2>&1 || true
-          /usr/bin/python3 s2/gha_verdict.py | tee out/verdict.txt
+          /usr/bin/python3 s2/matrix_summary.py | tee out/verdict.txt
 
       - name: Upload results artifact
         if: always()
