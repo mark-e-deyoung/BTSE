@@ -1,0 +1,89 @@
+name: S2 DHT venue run (RDTE, synthetic, loopback-only)
+
+# RDTE venue rerun of the BTSE S2 libtorrent spike's DHT half, which was
+# NOT_RUN in the local VM (UDP loopback sendto = EPERM there).
+# Manual dispatch ONLY. Everything runs inside a fresh user+network
+# namespace whose only interface is loopback (s2/run_isolated.sh); the
+# harness re-verifies isolation itself and REFUSES to create any
+# libtorrent session if the check fails. There is NO fallback to the
+# host network: if isolation cannot be established, the scenario is
+# NOT_RUN and the verdict block says so.
+# Generated fixture only (deterministic 16 MiB). No trackers, no public
+# DHT bootstrap (dht_bootstrap_nodes=""), DHT nodes are the local
+# namespace nodes only. No secrets are used or needed.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  s2-dht:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CAND: "upload_mode,default_dont_download,disable_dht,disable_lsd,disable_pex"
+      RUNPATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install libtorrent (distro package, matching the local spike)
+        run: |
+          set -e
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-libtorrent iproute2
+          /usr/bin/python3 -c "import libtorrent as lt; print('libtorrent version:', lt.version)"
+          dpkg -l python3-libtorrent 'libtorrent-rasterbar*' | grep '^ii' || true
+          uname -a; cat /etc/os-release | head -3
+
+      - name: UDP loopback diagnostic inside the namespace
+        run: |
+          mkdir -p out
+          sudo env PATH="$RUNPATH" unshare -rn sh -c 'ip link set lo up; /usr/bin/python3 s2/udp_diagnostic.py out/udp-diagnostic-gha.json' \
+            | tee out/udp-diagnostic-gha.log || true
+          cat out/udp-diagnostic-gha.json || echo "diagnostic JSON missing"
+
+      - name: BEP9 direct control (protected config, known-good locally)
+        timeout-minutes: 10
+        continue-on-error: true
+        run: |
+          sudo env PATH="$RUNPATH" bash s2/run_isolated.sh --scenario direct \
+            --name direct-candidate-gha --probe-flags "$CAND" --linger 15 \
+            --out out/direct-candidate-gha.json --workdir .work-c \
+            2>&1 | tee out/direct-candidate-gha.log
+
+      - name: DHT candidate (protected probe, read-only DHT, local nodes only)
+        timeout-minutes: 15
+        continue-on-error: true
+        run: |
+          sudo env PATH="$RUNPATH" bash s2/run_isolated.sh --scenario dht-candidate \
+            --name dht-candidate-gha --probe-flags "$CAND" --linger 20 \
+            --out out/dht-candidate-gha.json --workdir .work-a \
+            2>&1 | tee out/dht-candidate-gha.log
+
+      - name: DHT control (unprotected probe; witness must catch announce)
+        timeout-minutes: 15
+        continue-on-error: true
+        run: |
+          sudo env PATH="$RUNPATH" bash s2/run_isolated.sh --scenario dht-control \
+            --name dht-control-gha --probe-flags "disable_lsd,disable_pex" --linger 15 \
+            --out out/dht-control-gha.json --workdir .work-b \
+            2>&1 | tee out/dht-control-gha.log
+
+      - name: Verdict
+        if: always()
+        run: |
+          /usr/bin/python3 s2/test_witness_parsers.py 2>&1 | tee out/witness-parser-unit-test.log || true
+          /usr/bin/python3 s2/summarise.py out/direct-candidate-gha.json out/dht-candidate-gha.json out/dht-control-gha.json \
+            > out/summary.txt 2>&1 || true
+          /usr/bin/python3 s2/gha_verdict.py | tee out/verdict.txt
+
+      - name: Upload results artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: s2-dht-results
+          path: out/
+          retention-days: 14
+          if-no-files-found: warn
