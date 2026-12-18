@@ -14,6 +14,15 @@ name: S2 DHT venue run (RDTE, synthetic, loopback-only)
 
 on:
   workflow_dispatch:
+  # workflow_dispatch 404s until a workflow exists on the default branch,
+  # and public main stays untouched for this RDTE run; a push scoped to
+  # this branch + these paths is the trigger instead. It fires only for
+  # pushes to rdte/s2-dht-gha that touch the harness or this workflow.
+  push:
+    branches: [rdte/s2-dht-gha]
+    paths:
+      - "s2/**"
+      - ".github/workflows/s2-dht.yml"
 
 permissions:
   contents: read
