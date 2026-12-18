@@ -1,0 +1,351 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:btse:schema:btse-task-v1",
+  "title": "BTSE task and its two request intents",
+  "description": "Probe and acquisition are separately authorized intents with separate scopes. Task identity is content-addressed over (intent, infohash, vantage_id, idempotency_key); the same idempotency key with a different specification is CONFLICT, never silent reuse. Requests name a vantage_id at most; no request field can supply a route, interface, proxy, tracker, or credential, and unknown fields are refused. States: QUEUED -> RUNNING -> VERIFIED | CANCELLED | UNKNOWN, durable cancel intent, no automatic retry of UNKNOWN. VERIFIED is a task state, not an evidence upgrade.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/task"
+    },
+    {
+      "$ref": "#/$defs/observe_request"
+    },
+    {
+      "$ref": "#/$defs/acquire_request"
+    }
+  ],
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$",
+      "description": "UTC, Z-suffixed."
+    },
+    "observe_request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "budget_seconds",
+        "idempotency_key"
+      ],
+      "properties": {
+        "schema": {
+          "const": "btse-observe-request/v1"
+        },
+        "infohash": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{40}$"
+        },
+        "magnet": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "pattern": "^magnet:\\?"
+        },
+        "vantage_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+          "description": "Omittable only when exactly one vantage is admitted."
+        },
+        "budget_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600,
+          "description": "Clamped to the vantage budget; both values are recorded in the task spec."
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "want_metadata": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "infohash"
+          ]
+        },
+        {
+          "required": [
+            "magnet"
+          ]
+        }
+      ]
+    },
+    "acquire_request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "idempotency_key"
+      ],
+      "properties": {
+        "schema": {
+          "const": "btse-acquire-request/v1"
+        },
+        "infohash": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{40}$"
+        },
+        "magnet": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "pattern": "^magnet:\\?"
+        },
+        "vantage_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "observation_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+          "description": "A current METADATA_VERIFIED observation for the same infohash and vantage."
+        },
+        "acknowledge_metadata_fetch": {
+          "type": "boolean",
+          "default": false,
+          "description": "Explicit alternative: metadata is fetched first and the task refuses if the manifest exceeds policy. One of the two bases is required (kernel-enforced)."
+        },
+        "expected_manifest_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "infohash"
+          ]
+        },
+        {
+          "required": [
+            "magnet"
+          ]
+        }
+      ]
+    },
+    "observe_spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "budget_seconds",
+        "requested_budget_seconds",
+        "want_metadata"
+      ],
+      "properties": {
+        "budget_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600
+        },
+        "requested_budget_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600
+        },
+        "want_metadata": {
+          "type": "boolean"
+        }
+      }
+    },
+    "acquire_spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observation_id",
+        "acknowledge_metadata_fetch",
+        "expected_manifest_sha256"
+      ],
+      "properties": {
+        "observation_id": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+            }
+          ]
+        },
+        "acknowledge_metadata_fetch": {
+          "type": "boolean"
+        },
+        "expected_manifest_sha256": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          ]
+        }
+      }
+    },
+    "task": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "task_id",
+        "intent",
+        "infohash",
+        "vantage_id",
+        "vantage_epoch",
+        "idempotency_key",
+        "principal",
+        "state",
+        "cancel_intent",
+        "dispatching",
+        "spec",
+        "result_id",
+        "cause",
+        "created_at",
+        "updated_at",
+        "terminal_at"
+      ],
+      "properties": {
+        "schema": {
+          "const": "btse-task/v1"
+        },
+        "task_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 of the canonical (intent, infohash, vantage_id, idempotency_key) envelope."
+        },
+        "intent": {
+          "enum": [
+            "observe",
+            "acquire"
+          ]
+        },
+        "infohash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "BitTorrent v1 infohash, lowercase. Private data: never in public CI, git, coordination records, or unscoped logs."
+        },
+        "vantage_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+        },
+        "vantage_epoch": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Pinned at admission; an epoch change blocks rather than reroutes."
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "principal": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+        },
+        "state": {
+          "enum": [
+            "QUEUED",
+            "RUNNING",
+            "VERIFIED",
+            "CANCELLED",
+            "UNKNOWN"
+          ]
+        },
+        "cancel_intent": {
+          "type": "boolean",
+          "description": "Durable before any signal, including the dispatch busy window."
+        },
+        "dispatching": {
+          "type": "boolean",
+          "description": "Recorded sub-state of QUEUED, before any engine call."
+        },
+        "spec": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/observe_spec"
+            },
+            {
+              "$ref": "#/$defs/acquire_spec"
+            }
+          ]
+        },
+        "result_id": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+            }
+          ]
+        },
+        "cause": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$",
+          "description": "UTC, Z-suffixed."
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$",
+          "description": "UTC, Z-suffixed."
+        },
+        "terminal_at": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "Z$",
+              "description": "UTC, Z-suffixed."
+            }
+          ]
+        },
+        "result": {
+          "type": "object",
+          "description": "On read only: the validated observation or artifact record."
+        },
+        "freshness": {
+          "enum": [
+            "CURRENT",
+            "STALE"
+          ],
+          "description": "On read only, for observations; computed from expires_at, never stored."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,188 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:btse:schema:btse-staged-artifact-v1",
+  "title": "Verified staged artifact handoff receipt",
+  "description": "Exists only when BTSE's own readback verified every piece (streaming SHA-1 against the info dictionary plus per-file SHA-256; not the engine's say-so). Files are stored by index; torrent names are untrusted display strings, which deletes the path-traversal problem class. Nothing staged is executed, extracted, or previewed. landing_id is a logical identifier, not an unrestricted host path. Staged bytes count against budget until consumer_ack plus owner policy say otherwise; deletion is explicit and receipted.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "artifact_id",
+    "infohash",
+    "manifest_sha256",
+    "files",
+    "total_verified_bytes",
+    "vantage_id",
+    "vantage_epoch",
+    "observation_id",
+    "task_id",
+    "started_at",
+    "finished_at",
+    "verification",
+    "landing_id",
+    "retention_class",
+    "consumer_ack"
+  ],
+  "properties": {
+    "schema": {
+      "const": "btse-staged-artifact/v1"
+    },
+    "artifact_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+    },
+    "infohash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$",
+      "description": "BitTorrent v1 infohash, lowercase. Private data: never in public CI, git, coordination records, or unscoped logs."
+    },
+    "manifest_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "index",
+          "size_bytes",
+          "sha256",
+          "display_name",
+          "stored_name"
+        ],
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "display_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "description": "Untrusted torrent-supplied display string, length-capped, no control characters. Never used as a filesystem path; rendered text-only."
+          },
+          "stored_name": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "description": "Exactly the zero-padded file index (kernel-enforced)."
+          }
+        }
+      }
+    },
+    "total_verified_bytes": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "vantage_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+    },
+    "vantage_epoch": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "observation_id": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+        }
+      ]
+    },
+    "task_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$",
+      "description": "UTC, Z-suffixed."
+    },
+    "finished_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$",
+      "description": "UTC, Z-suffixed."
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method",
+        "piece_count",
+        "pieces_verified"
+      ],
+      "properties": {
+        "method": {
+          "const": "sha1_pieces+sha256_files"
+        },
+        "piece_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "pieces_verified": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Must equal piece_count (kernel-enforced)."
+        }
+      }
+    },
+    "landing_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+    },
+    "retention_class": {
+      "const": "staged_until_consumer_ack"
+    },
+    "consumer_ack": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "consumer",
+            "acknowledged_at",
+            "reference"
+          ],
+          "properties": {
+            "consumer": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+            },
+            "acknowledged_at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "Z$",
+              "description": "UTC, Z-suffixed."
+            },
+            "reference": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          }
+        }
+      ],
+      "description": "Null at publication, until a downstream system acknowledges the receipt."
+    }
+  }
+}

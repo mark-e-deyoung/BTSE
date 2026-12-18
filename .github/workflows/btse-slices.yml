@@ -1,0 +1,48 @@
+name: BTSE slices (S0 kernel, S1 queue, access layer) — L0 suites
+
+# Public-projection CI for the sanitized BTSE slices. Standard library
+# only, no network use by the code under test (the access-layer suite
+# uses a Unix domain socket on the runner only), generated synthetic
+# fixtures only. No secrets are used or needed.
+#
+# Trigger shape mirrors the S2 RDTE precedent in this repo: a push
+# scoped to the projection branch + these paths, plus manual dispatch.
+# workflow_dispatch only becomes available once a workflow exists on
+# the default branch; until then the scoped push is the trigger.
+# Public main is not touched by this workflow.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [rdte/btse-slices-public]
+    paths:
+      - "s0/**"
+      - "s1/**"
+      - "s1access/**"
+      - ".github/workflows/btse-slices.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  slices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: S0 contracts + kernel suite (76 tests)
+        run: cd s0 && python3 -m unittest discover -s tests -t .
+
+      - name: S1 input + queue suite (73 tests; sibling ../s0 required)
+        run: cd s1 && python3 -m unittest discover -s tests -t .
+
+      - name: Access-layer suite (21 tests; siblings ../s1, ../s0 required)
+        run: cd s1access && python3 -m unittest discover -s tests -t .
+
+      - name: Access-layer smoke (real server subprocess, real tokens)
+        run: cd s1access && python3 -m btse_access smoke --workdir /tmp/btse-smoke
