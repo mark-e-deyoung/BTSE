@@ -69,10 +69,16 @@ jobs:
         timeout-minutes: 10
         continue-on-error: true
         run: |
+          # Run 3 fix: the harness writes its result JSON to --out from
+          # INSIDE the namespace, where the workspace mount is EACCES
+          # (run 50292991962 lost every JSON that way). Write to /tmp
+          # inside the namespace, copy back after it exits.
           cd /tmp/btse-s2 && sudo env PATH="$RUNPATH" bash run_isolated.sh --scenario direct \
             --name direct-candidate-gha --probe-flags "$CAND" --linger 15 \
-            --out "$GITHUB_WORKSPACE/out/direct-candidate-gha.json" --workdir /tmp/btse-s2/.work-c \
+            --out /tmp/direct-candidate-gha.json --workdir /tmp/btse-s2/.work-c \
             2>&1 | tee "$GITHUB_WORKSPACE/out/direct-candidate-gha.log"
+          sudo cp /tmp/direct-candidate-gha.json "$GITHUB_WORKSPACE/out/direct-candidate-gha.json" \
+            || echo "RESULT JSON MISSING: direct-candidate-gha"
 
       - name: DHT candidate (protected probe, read-only DHT, local nodes only)
         timeout-minutes: 15
@@ -80,8 +86,10 @@ jobs:
         run: |
           cd /tmp/btse-s2 && sudo env PATH="$RUNPATH" bash run_isolated.sh --scenario dht-candidate \
             --name dht-candidate-gha --probe-flags "$CAND" --linger 20 \
-            --out "$GITHUB_WORKSPACE/out/dht-candidate-gha.json" --workdir /tmp/btse-s2/.work-a \
+            --out /tmp/dht-candidate-gha.json --workdir /tmp/btse-s2/.work-a \
             2>&1 | tee "$GITHUB_WORKSPACE/out/dht-candidate-gha.log"
+          sudo cp /tmp/dht-candidate-gha.json "$GITHUB_WORKSPACE/out/dht-candidate-gha.json" \
+            || echo "RESULT JSON MISSING: dht-candidate-gha"
 
       - name: DHT control (unprotected probe; witness must catch announce)
         timeout-minutes: 15
@@ -89,8 +97,10 @@ jobs:
         run: |
           cd /tmp/btse-s2 && sudo env PATH="$RUNPATH" bash run_isolated.sh --scenario dht-control \
             --name dht-control-gha --probe-flags "disable_lsd,disable_pex" --linger 15 \
-            --out "$GITHUB_WORKSPACE/out/dht-control-gha.json" --workdir /tmp/btse-s2/.work-b \
+            --out /tmp/dht-control-gha.json --workdir /tmp/btse-s2/.work-b \
             2>&1 | tee "$GITHUB_WORKSPACE/out/dht-control-gha.log"
+          sudo cp /tmp/dht-control-gha.json "$GITHUB_WORKSPACE/out/dht-control-gha.json" \
+            || echo "RESULT JSON MISSING: dht-control-gha"
 
       - name: Verdict
         if: always()
