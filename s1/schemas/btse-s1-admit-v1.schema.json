@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:btse:schema:btse-s1-admit-v1",
+  "title": "BTSE S1 admission envelope",
+  "description": "One byte-bounded (16384 bytes, checked before parsing) JSON value: a frozen S0 observe/acquire request plus an optional synthetic descriptor that must derive the request infohash. A bare S0 request is also accepted when its fixture is already registered. No route, tracker, credential, or transport field exists.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "request"
+  ],
+  "properties": {
+    "schema": {
+      "const": "btse-s1-admit/v1"
+    },
+    "request": {
+      "type": "object",
+      "description": "btse-observe-request/v1 or btse-acquire-request/v1 (S0 task schema)."
+    },
+    "descriptor": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "btse-s1-synthetic-descriptor/v1."
+    },
+    "request_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+    }
+  }
+}
