@@ -1,4 +1,4 @@
-name: S2 DHT venue run (RDTE, synthetic, loopback-only) [G1: libtorrent 2.1.3]
+name: S2 DHT venue run (RDTE, synthetic, loopback-only) [G1 rerun, libtorrent 2.1.3]
 
 # RDTE venue rerun of the BTSE S2 libtorrent spike's DHT half, which was
 # NOT_RUN in the local VM (UDP loopback sendto = EPERM there).
@@ -37,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install libtorrent 2.1.3 (G1: bind the proof to the shipped version)
+      - name: Install libtorrent 2.1.3 (G1 rerun, bind proof to shipped version)
         run: |
           set -e
           # G1 (2027-01-01): the Dec-18 proof ran against the distro
