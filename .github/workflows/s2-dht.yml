@@ -29,7 +29,9 @@ permissions:
 
 jobs:
   s2-dht:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # G1: ubuntu-latest moved to 26.04 (Python 3.13+,
+    # no cp312 libtorrent wheel exists); 24.04 is the original proof
+    # venue and its system python is 3.12
     timeout-minutes: 45
     env:
       CAND: "upload_mode,default_dont_download,disable_dht,disable_lsd,disable_pex"
@@ -47,7 +49,7 @@ jobs:
           # this step differs from the 2.0.12 proof workflow.
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends iproute2 python3-pip
-          /usr/bin/python3 -m pip install --break-system-packages --no-cache-dir "libtorrent==2.1.3"
+          sudo /usr/bin/python3 -m pip install --break-system-packages --no-cache-dir "libtorrent==2.1.3"
           /usr/bin/python3 -c "import libtorrent as lt; print('libtorrent version:', lt.version); assert lt.version.startswith('2.1.3'), lt.version"
           uname -a; cat /etc/os-release | head -3
 
